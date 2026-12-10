@@ -1,6 +1,6 @@
 "use client";
 
-import { Environment, Lightformer, MeshReflectorMaterial, PerformanceMonitor } from "@react-three/drei";
+import { Environment, Lightformer, MeshReflectorMaterial } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ChromaticAberration, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
@@ -26,8 +26,7 @@ function CameraRig({ reduced }: { reduced: boolean }) {
   useFrame((_, dt) => {
     const { rail } = useSceneStore.getState();
     const aspect = size.width / size.height;
-    const portrait = THREE.MathUtils.clamp((1.15 - aspect) / 0.35, 0, 1);
-    poseAt(reduced ? snapT(rail.t) : rail.t, portrait, pose.current);
+    poseAt(reduced ? snapT(rail.t) : rail.t, aspect, pose.current);
 
     // The reveal starts further back and settles into the hero framing.
     const reveal = reduced ? 1 : Math.max(0, rail.reveal);
@@ -45,8 +44,10 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     const reach = rail.t > 5 && rail.t < 7.2 ? 0.7 : 0.13;
     camera.position.set(eye.current.x + p.x * reach, eye.current.y + p.y * reach * 0.6, eye.current.z);
     camera.lookAt(look.current);
-    if (Math.abs(camera.fov - pose.current.fov) > 0.01) {
-      camera.fov += (pose.current.fov - camera.fov) * (jump ? 1 : k);
+    // The lens opens a little with speed and settles when you stop.
+    const fov = pose.current.fov + (reduced ? 0 : Math.min(Math.abs(rail.v) * 0.12, 3.2));
+    if (Math.abs(camera.fov - fov) > 0.002) {
+      camera.fov += (fov - camera.fov) * (jump ? 1 : k);
       camera.updateProjectionMatrix();
     }
     rail.cameraZ = camera.position.z;
@@ -125,17 +126,17 @@ function Ground({ high }: { high: boolean }) {
   );
 }
 
-function Lens() {
+function Lens({ samples }: { samples: number }) {
   const ca = useRef<{ offset: THREE.Vector2 }>(null);
   const offset = useMemo(() => new THREE.Vector2(0.0002, 0.0002), []);
   useFrame(() => {
     const { t } = useSceneStore.getState().rail;
-    const cross = Math.exp(-Math.pow((t - 1.1) / 0.1, 2));
+    const cross = Math.exp(-Math.pow((t - 1.05) / 0.1, 2));
     const v = 0.00025 + 0.005 * cross;
     ca.current?.offset.set(v, v * 0.6);
   });
   return (
-    <EffectComposer multisampling={2} enableNormalPass={false}>
+    <EffectComposer multisampling={samples} enableNormalPass={false}>
       <ChromaticAberration ref={ca as never} offset={offset} radialModulation modulationOffset={0.25} />
       <Vignette offset={0.38} darkness={0.2} />
       <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.05} />
@@ -169,6 +170,57 @@ function CompileGate() {
       live = false;
     };
   }, [gl, scene, camera]);
+  return null;
+}
+
+/**
+ * Eases quality on machines that fall behind, and proves it helped. Battery savers cap every page at
+ * 30 frames a second whatever it draws; there, easing gains nothing, so full quality comes back.
+ */
+function Governor({ setEased }: { setEased: (level: number) => void }) {
+  const frames = useRef(0);
+  useFrame(() => void frames.current++);
+  useEffect(() => {
+    let level = 0;
+    let before = 0;
+    let trial = false;
+    let settle = 2;
+    let slow = 0;
+    let floor = 45;
+    let last = performance.now();
+    const set = (n: number) => {
+      level = n;
+      settle = 1;
+      setEased(n);
+    };
+    const id = setInterval(() => {
+      const now = performance.now();
+      const fps = (frames.current * 1000) / (now - last);
+      const stalled = now - last > 2500;
+      last = now;
+      frames.current = 0;
+      // Skip loading, hidden tabs and the moment after a change, when shaders may be compiling.
+      if (!useSceneStore.getState().revealed || document.hidden || stalled) return void (settle = 1);
+      if (settle-- > 0) return;
+      settle = 0;
+      if (trial) {
+        trial = false;
+        if (fps < before * 1.12) {
+          floor = before * 0.75;
+          set(0);
+        }
+      } else if (fps >= floor || level === 3) {
+        slow = 0;
+      } else if (++slow > 1) {
+        // Two slow spells running; a single hiccup is not a slow machine.
+        slow = 0;
+        before = fps;
+        trial = level === 0;
+        set(level === 0 ? 2 : 3);
+      }
+    }, 1500);
+    return () => clearInterval(id);
+  }, [setEased]);
   return null;
 }
 
@@ -208,7 +260,10 @@ export default function SceneCanvas() {
       debug: process.env.NODE_ENV !== "production" || location.search.includes("debug"),
     };
   });
-  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 1.5));
+  // Each time a machine falls behind, give up the next thing the eye will miss least:
+  // the floor's mirror pass first, then resolution, then the lens effects' multisampling.
+  const [eased, setEased] = useState(0);
+  const dpr = Math.min(window.devicePixelRatio, [1.5, 1.5, 1.25, 1][eased]);
   const sky = useMemo(skyMaterial, []);
 
   useEffect(() => {
@@ -235,20 +290,20 @@ export default function SceneCanvas() {
       <color attach="background" args={[MIST]} />
       <fog attach="fog" args={[MIST, 6, 17]} />
       <FogByChapter />
-      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
+      <Governor setEased={setEased} />
       <CameraRig reduced={env.reduced} />
       <mesh material={sky} renderOrder={-10} frustumCulled={false}>
         <sphereGeometry args={[1, 24, 16]} />
       </mesh>
       <Suspense fallback={null}>
         <Daylight high={env.high} />
-        <Ground high={env.high} />
+        <Ground high={env.high && eased < 1} />
         <HeroPrism high={env.high} />
         <VitrineCorridor />
         <TelemetryMesh />
         <CompileGate />
       </Suspense>
-      {env.high && !env.reduced && <Lens />}
+      {env.high && !env.reduced && <Lens samples={eased > 2 ? 0 : 2} />}
       {env.debug && <Probe />}
     </Canvas>
   );
@@ -260,12 +315,14 @@ function FogByChapter() {
   useFrame((_, dt) => {
     const { t } = useSceneStore.getState().rail;
     const fog = scene.fog as THREE.Fog;
-    const clear = smooth(0.35, 1.1, t);
+    // Mist holds until the glass is behind the camera, then the hall opens up.
+    const lift = smooth(0.5, 1.08, t);
+    const clear = smooth(1.08, 1.6, t);
     const far = t > 4.6 && t < 7.3;
     const end = t >= 7.3;
     const k = 1 - Math.exp(-dt * 5);
-    fog.near += ((far ? 34 : end ? 15 : mix(6, 14, clear)) - fog.near) * k;
-    fog.far += ((far ? 72 : end ? 30 : mix(17, 42, clear)) - fog.far) * k;
+    fog.near += ((far ? 34 : end ? 15 : mix(mix(6, 7.5, lift), 14, clear)) - fog.near) * k;
+    fog.far += ((far ? 72 : end ? 30 : mix(mix(16, 22, lift), 42, clear)) - fog.far) * k;
     HAZE.near.value = fog.near;
     HAZE.far.value = fog.far;
   });

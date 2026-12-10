@@ -24,7 +24,7 @@ export const goTo = (section: (typeof SECTIONS)[number]) => scrollTo(top(section
 
 export function openModule(module: Module) {
   useSceneStore.getState().set({ module });
-  scrollTo(top("product") + 2);
+  scrollTo(top("floor-pin") + 2);
 }
 
 export const lockScroll = (locked: boolean) => {

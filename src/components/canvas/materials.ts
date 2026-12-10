@@ -99,6 +99,8 @@ export function glassMaterial({ instancedLook = false, edges = false, body = 0.4
         }
         col = mix(col, uSignal * (1. + .25 * f), clamp(vGlow, 0., 1.));
         a = mix(a, .95, clamp(vGlow, 0., 1.));
+        // Below zero is the opposite of a glow: the piece steps back.
+        a *= 1. - .68 * clamp(-vGlow, 0., 1.);
         float k = fogK(vDepth);
         gl_FragColor = vec4(mix(col, uFog, k), a * (1. - k * .6) * uFade);
         #include <colorspace_fragment>
@@ -152,6 +154,29 @@ export function frostMaterial(body = 0.2) {
   });
 }
 
+/** A shaft of light: soft on every edge, strongest near the roof, gone before it reaches the lens. */
+export function shaftMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { ...common(), uOpacity: { value: 0.12 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv; varying float vDepth;
+      void main() { vUv = uv; vec4 mv = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `
+      ${FOG}
+      uniform float uOpacity; varying vec2 vUv; varying float vDepth;
+      void main() {
+        float across = pow(max(sin(3.14159 * vUv.x), 0.), 1.6);
+        float down = smoothstep(0., .45, vUv.y) * smoothstep(1., .8, vUv.y);
+        float a = across * down * uOpacity * smoothstep(1.5, 6., vDepth) * (1. - fogK(vDepth));
+        gl_FragColor = vec4(vec3(1.), a);
+      }`,
+  });
+}
+
 /** Contour-lined terrain for the market artifact. Three sheets share this material. */
 export function terrainMaterial() {
   return new THREE.ShaderMaterial({
@@ -169,10 +194,10 @@ export function terrainMaterial() {
                    mix(dot(hash2(i + vec2(0, 1)), f - vec2(0, 1)), dot(hash2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
       }
       float height(vec2 p) {
-        float t = uTime * (.11 + uEnergy * .12);
+        float t = uTime * .11;
         float h = noise(p * 1.9 + vec2(t, -t * .7)) * 1.15 + noise(p * 3.7 - vec2(t * .8, t)) * .3;
         float rim = smoothstep(1., .35, length(p) / .98);
-        return h * rim * (1. - uLayer * .16);
+        return h * rim * (1. - uLayer * .16) * (1. + uEnergy * .45);
       }
       void main() {
         vec2 p = position.xy;

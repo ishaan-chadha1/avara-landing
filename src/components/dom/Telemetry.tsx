@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { tick } from "@/lib/audio";
 import { index, MAKERS, MONTHS, nf, quarterTotals, share, units, YEAR } from "@/lib/market";
+import { smooth } from "@/lib/rail";
 import { railListeners } from "@/lib/scroll";
 import { type Segment, useSceneStore } from "@/store/useSceneStore";
 
@@ -35,7 +36,7 @@ function Tooltip() {
     };
   }, []);
   useEffect(() => {
-    if (bar) tick(0.9 + bar.month * 0.025);
+    if (bar) tick(0.95 + (bar.maker / 12) * 0.25);
   }, [bar]);
   return (
     <div ref={ref} className="tooltip mono" data-on={Boolean(bar)} aria-hidden="true">
@@ -62,12 +63,19 @@ export function Telemetry() {
   const quarter = useSceneStore((s) => s.quarter);
   const set = useSceneStore((s) => s.set);
   const held = useRef(false);
+  const pin = useRef<HTMLDivElement>(null);
 
   // Scrolling plays the year. Touching the scrubber takes over until the section is left.
   useEffect(() => {
     const play = () => {
       const s = useSceneStore.getState();
       const { t } = s.rail;
+      // Everything here has left before the closing headline arrives.
+      const out = Math.max(1 - smooth(5.6, 5.92, t), smooth(6.93, 7.09, t));
+      if (pin.current) {
+        pin.current.style.opacity = String(1 - out);
+        pin.current.style.visibility = out === 1 ? "hidden" : "";
+      }
       if (t < 5.3 || t > 7.6) held.current = false;
       if (held.current || t < 5.3 || t > 7.6) return;
       const q = Math.max(0, Math.min(3, Math.floor((t - 6) * 5)));
@@ -81,7 +89,7 @@ export function Telemetry() {
   const q = quarterTotals(quarter);
   return (
     <section id="telemetry" aria-label="Market Engine">
-      <div className="pin market">
+      <div ref={pin} className="pin market">
         <header>
           <p className="mono">MARKET ENGINE</p>
           <h2>The country&rsquo;s showroom floor, month by month.</h2>
@@ -94,7 +102,7 @@ export function Telemetry() {
           </div>
           <div>
             <dt className="mono">VS PREVIOUS QUARTER</dt>
-            <dd className="num">{q.change === null ? "—" : `${q.change > 0 ? "+" : "−"}${Math.abs(q.change).toFixed(1)}%`}</dd>
+            <dd className="num">{q.change === null ? "BASELINE" : `${q.change > 0 ? "+" : "−"}${Math.abs(q.change).toFixed(1)}%`}</dd>
           </div>
           <div>
             <dt className="mono">MOST REGISTERED</dt>
@@ -104,7 +112,7 @@ export function Telemetry() {
         <div className="toolbar mono">
           <div role="group" aria-label="View">
             {VIEWS.map((v) => (
-              <button key={v.id} aria-pressed={segment === v.id} onClick={() => (tick(), set({ segment: v.id }))}>
+              <button key={v.id} aria-pressed={segment === v.id} onClick={() => (tick(0.95 + VIEWS.indexOf(v) * 0.1), set({ segment: v.id }))}>
                 {v.label}
               </button>
             ))}

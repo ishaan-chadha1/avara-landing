@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tick } from "@/lib/audio";
 import { clamp01 } from "@/lib/rail";
 import { railListeners } from "@/lib/scroll";
+import { canPlay, playNote } from "@/lib/voice";
 import { type Module, useSceneStore } from "@/store/useSceneStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -37,20 +38,50 @@ const BARS = Array.from({ length: 72 }, (_, i) => {
 function VoiceNote() {
   const wave = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
+  const stop = useRef<(() => void) | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [playable, setPlayable] = useState(false);
+
+  const paint = (p: number) => {
+    wave.current?.style.setProperty("--p", `${p * 100}%`);
+    if (time.current) time.current.textContent = `0:${String(Math.round(p * 12)).padStart(2, "0")}`;
+  };
+  const fromScroll = () => paint(clamp01(useSceneStore.getState().rail.sim / 0.3));
+
+  // Scroll scrubs the note, unless it is being played; leaving the step stops it.
   useEffect(() => {
-    const draw = () => {
-      const p = clamp01(useSceneStore.getState().rail.sim / 0.3);
-      wave.current?.style.setProperty("--p", `${p * 100}%`);
-      if (time.current) time.current.textContent = `0:${String(Math.round(p * 12)).padStart(2, "0")}`;
-    };
+    const draw = () => !stop.current && fromScroll();
     draw();
+    setPlayable(canPlay());
     railListeners.add(draw);
-    return () => void railListeners.delete(draw);
+    return () => {
+      railListeners.delete(draw);
+      stop.current?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const toggle = () => {
+    if (stop.current) return stop.current();
+    setPlaying(true);
+    stop.current = playNote(paint, () => {
+      stop.current = null;
+      setPlaying(false);
+      fromScroll();
+    });
+  };
   return (
     <motion.div key="note" className="stage note" {...fade}>
       <div className="note-head mono">
-        <span>WHATSAPP VOICE NOTE</span>
+        <span className="note-title">
+          WHATSAPP VOICE NOTE
+          {playable && (
+            <button type="button" className="play" aria-pressed={playing} onClick={toggle}>
+              <i aria-hidden="true" data-on={playing} />
+              {playing ? "STOP" : "PLAY SAMPLE"}
+            </button>
+          )}
+        </span>
         <span>
           <span ref={time}>0:00</span> / 0:12
         </span>
@@ -65,8 +96,19 @@ function VoiceNote() {
         ))}
       </div>
       <p className="transcript">
-        Customer <Phrase id="name">Rajesh</Phrase>, interested in <Phrase id="model">450X</Phrase>, wants exchange valuation on{" "}
-        <Phrase id="exchange">old Activa</Phrase>, call back <Phrase id="next">tomorrow 4 PM</Phrase>
+        Customer{" "}
+        <span className="keep">
+          <Phrase id="name">Rajesh</Phrase>,
+        </span>{" "}
+        interested in{" "}
+        <span className="keep">
+          <Phrase id="model">450X</Phrase>,
+        </span>{" "}
+        wants exchange valuation on{" "}
+        <span className="keep">
+          <Phrase id="exchange">old Activa</Phrase>,
+        </span>{" "}
+        call back <Phrase id="next">tomorrow 4 PM</Phrase>
       </p>
     </motion.div>
   );
@@ -87,6 +129,12 @@ function LeadCard() {
           <b className="num">82</b>
         </div>
       </div>
+      <ul className="signals mono">
+        <li>SOURCE: VOICE NOTE, 12S</li>
+        <li>LANGUAGE: ENGLISH</li>
+        <li>CAPTURED: 4 DETAILS</li>
+        <li>STILL TO ASK: 1</li>
+      </ul>
       <dl className="fields">
         <div>
           <dt className="mono">MODEL</dt>
@@ -245,7 +293,8 @@ function Reorder() {
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.3, duration: 0.5, ease: EASE } }}
         >
-          Rizta Z in Blue will run out by Saturday. Your Whitefield floor has 5 and has sold none this week. Move 3 across today and order 8.
+          Rizta Z in Blue will run out by Saturday. Your Whitefield floor has 5 and has sold none this week. Move 3 across today and order
+          8.
           <span className="mono">09:05</span>
         </motion.div>
       </div>
@@ -259,53 +308,74 @@ const METRICS = [
   ["0", "New Apps for Sales Reps"],
 ];
 
+/** Within one product the steps overlap, so phrases can travel from one to the next. */
+function Steps({ module, step }: { module: Module; step: number }) {
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      {module === "dealmate" && step === 0 && <VoiceNote key="note" />}
+      {module === "dealmate" && step === 1 && <LeadCard key="lead" />}
+      {module === "dealmate" && step === 2 && <FollowUp key="follow" />}
+      {module === "recall" && step < 2 && <StockGrid key="stock" step={step} />}
+      {module === "recall" && step === 2 && <Reorder key="reorder" />}
+    </AnimatePresence>
+  );
+}
+
 export function FloorSimulator() {
   const module = useSceneStore((s) => s.module);
   const step = useSceneStore((s) => s.simStep);
   const set = useSceneStore((s) => s.set);
   return (
     <section id="product" aria-label="DealMate and Recall">
-      <div id="floor-pin">
-        <div className="pin sim">
-          <div className="toggle mono" role="group" aria-label="Choose a product">
-            {(["dealmate", "recall"] as const).map((m) => (
-              <button key={m} aria-pressed={module === m} onClick={() => (tick(m === "recall" ? 1.08 : 1), set({ module: m }))}>
-                {module === m && <motion.i layoutId="toggle" transition={{ duration: 0.45, ease: EASE }} />}
-                <span>{m.toUpperCase()}</span>
-              </button>
-            ))}
+      <div className="sheet">
+        <div id="floor-pin">
+          <div className="pin sim">
+            <div className="toggle mono" role="group" aria-label="Choose a product">
+              {(["dealmate", "recall"] as const).map((m) => (
+                <button key={m} aria-pressed={module === m} onClick={() => (tick(m === "recall" ? 1.08 : 1), set({ module: m }))}>
+                  {module === m && <motion.i layoutId="toggle" transition={{ duration: 0.45, ease: EASE }} />}
+                  <span>{m.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+            <MotionConfig reducedMotion="user">
+              <LayoutGroup id="sim">
+                <motion.div className="frame" layoutRoot>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={module}
+                      className="module"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: { duration: 0.3 } }}
+                      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+                    >
+                      <Steps module={module} step={step} />
+                    </motion.div>
+                  </AnimatePresence>
+                </motion.div>
+              </LayoutGroup>
+            </MotionConfig>
+            <ol className="steps mono">
+              {STEPS[module].map((s, i) => (
+                <li key={s} data-on={i === step}>
+                  {s}
+                </li>
+              ))}
+            </ol>
+            <p className="sample">Example showroom, illustrative figures.</p>
           </div>
-          <MotionConfig reducedMotion="user">
-            <LayoutGroup id="sim">
-              <motion.div className="frame" layoutRoot>
-                <AnimatePresence mode="popLayout" initial={false}>
-                  {module === "dealmate" && step === 0 && <VoiceNote key="note" />}
-                  {module === "dealmate" && step === 1 && <LeadCard key="lead" />}
-                  {module === "dealmate" && step === 2 && <FollowUp key="follow" />}
-                  {module === "recall" && step < 2 && <StockGrid key="stock" step={step} />}
-                  {module === "recall" && step === 2 && <Reorder key="reorder" />}
-                </AnimatePresence>
-              </motion.div>
-            </LayoutGroup>
-          </MotionConfig>
-          <ol className="steps mono">
-            {STEPS[module].map((s, i) => (
-              <li key={s} data-on={i === step}>
-                {s}
-              </li>
+        </div>
+        <div className="metrics-band">
+          <dl className="metrics">
+            {METRICS.map(([n, label]) => (
+              <div key={label}>
+                <dd className="num">{n}</dd>
+                <dt>{label}</dt>
+              </div>
             ))}
-          </ol>
-          <p className="sample">Example showroom, illustrative figures.</p>
+          </dl>
         </div>
       </div>
-      <dl className="metrics">
-        {METRICS.map(([n, label]) => (
-          <div key={label}>
-            <dd className="num">{n}</dd>
-            <dt>{label}</dt>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }

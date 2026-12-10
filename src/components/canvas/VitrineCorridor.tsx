@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { frostMaterial, glassMaterial, terrainMaterial } from "./materials";
+import { frostMaterial, glassMaterial, shaftMaterial, terrainMaterial } from "./materials";
 import { openVitrine } from "@/components/dom/Corridor";
 import { tick } from "@/lib/audio";
 import { CLOSING_Z, MOTION, VITRINES } from "@/lib/rail";
@@ -57,11 +57,32 @@ function Colonnade() {
   );
 }
 
+/** Daylight falling between the beams: four soft shafts, one draw. */
+function Shafts() {
+  const mesh = useRef<THREE.InstancedMesh>(null!);
+  const material = useMemo(shaftMaterial, []);
+  useLayoutEffect(() => {
+    [-11, -19, -27, -35].forEach((z, i) => {
+      dummy.position.set(0.6, 1.3, z);
+      dummy.rotation.set(0, 0.5 + (i % 2) * 0.12, -0.72);
+      dummy.scale.set(2.5, 9.5, 1);
+      dummy.updateMatrix();
+      mesh.current.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, 4]} material={material} frustumCulled={false} renderOrder={6}>
+      <planeGeometry />
+    </instancedMesh>
+  );
+}
+
 function Cases() {
   const plinths = useRef<THREE.InstancedMesh>(null!);
   const glass = useRef<THREE.InstancedMesh>(null!);
   const frame = useRef<THREE.InstancedMesh>(null!);
-  const frost = useMemo(() => frostMaterial(0.015), []);
+  const frost = useMemo(() => frostMaterial(0.03), []);
   const plinth = useMemo(() => new RoundedBoxGeometry(1, 1, 1, 3, 0.018), []);
 
   useLayoutEffect(() => {
@@ -69,7 +90,7 @@ function Cases() {
     const top = y - h / 2;
     place(plinths.current, VITRINES.map((v) => ({ p: [v.x, (FLOOR + top) / 2, v.z], s: [w + 0.16, top - FLOOR, d + 0.16] })));
     place(glass.current, VITRINES.map((v) => ({ p: [v.x, y + 0.01, v.z], s: [w, h - 0.02, d] })));
-    const t = 0.02;
+    const t = 0.009;
     place(
       frame.current,
       VITRINES.flatMap((v) => {
@@ -91,7 +112,7 @@ function Cases() {
       </instancedMesh>
       <instancedMesh ref={frame} args={[undefined, undefined, 24]} castShadow>
         <boxGeometry />
-        <meshStandardMaterial color="#5F6B7E" roughness={0.3} metalness={0.85} />
+        <meshStandardMaterial color="#9AA5B6" roughness={0.22} metalness={0.9} />
       </instancedMesh>
       <instancedMesh ref={glass} args={[undefined, undefined, 3]}
         material={frost}
@@ -130,6 +151,9 @@ function useEnergy(index: number) {
   };
 }
 
+/** Fast scrolling leans the exhibits into the move, as if they had weight. */
+const bank = () => MOTION * THREE.MathUtils.clamp(useSceneStore.getState().rail.v * 0.0011, -0.04, 0.04);
+
 const near = (index: number) => {
   const { t, cameraZ } = useSceneStore.getState().rail;
   const z = t > 7.05 ? cameraZ - CLOSING_Z - 14 : cameraZ;
@@ -159,6 +183,7 @@ function VoiceRings() {
     if (!group.current.visible) return;
     const e = energy(dt) * MOTION;
     phase.current += dt * MOTION * (0.9 + e * 2.4);
+    group.current.rotation.z = 0.05 + bank();
     group.current.rotation.y += dt * MOTION * (0.12 + e * 0.34);
     for (let i = 0; i < COUNT; i++) {
       const u = i / (COUNT - 1);
@@ -174,7 +199,7 @@ function VoiceRings() {
   });
 
   return (
-    <group ref={group} position={[VITRINES[0].x, CASE.y, VITRINES[0].z]} rotation={[0.16, 0.5, 0.05]}>
+    <group ref={group} position={[VITRINES[0].x, CASE.y, VITRINES[0].z]} rotation={[0.16, 0.5, 0.05, "ZXY"]}>
       <instancedMesh ref={mesh} args={[undefined, undefined, COUNT]} material={material} frustumCulled={false} renderOrder={2}>
         <torusGeometry args={[1, 0.042, 14, 72]} />
       </instancedMesh>
@@ -208,6 +233,7 @@ function StockMatrix() {
     if (!group.current.visible) return;
     const e = energy(dt) * MOTION;
     clock.current += dt * MOTION * (1 + e * 0.5);
+    group.current.rotation.z = 0 + bank();
     group.current.rotation.y += dt * MOTION * (0.09 + e * 0.3);
     const order = [21, 26, 18, 29, 23, 16];
     const beat = clock.current / 3.6;
@@ -232,7 +258,7 @@ function StockMatrix() {
   });
 
   return (
-    <group ref={group} position={[VITRINES[1].x, CASE.y - 0.06, VITRINES[1].z]} rotation={[0.2, 0.6, 0]}>
+    <group ref={group} position={[VITRINES[1].x, CASE.y - 0.06, VITRINES[1].z]} rotation={[0.2, 0.6, 0, "ZXY"]}>
       <instancedMesh ref={mesh} args={[geometry, material, COUNT]} frustumCulled={false} renderOrder={2} />
     </group>
   );
@@ -258,16 +284,17 @@ function MarketTerrain() {
     group.current.visible = near(2);
     if (!group.current.visible) return;
     const e = energy(dt) * MOTION;
-    time.current += dt * MOTION * (1 + e * 1.3);
+    time.current += dt * MOTION * (1 + e * 3.4);
+    group.current.rotation.z = 0 + bank();
     group.current.rotation.y += dt * MOTION * (0.07 + e * 0.26);
     for (const m of sheets) {
       m.uniforms.uTime.value = time.current;
-      m.uniforms.uEnergy.value = 0;
+      m.uniforms.uEnergy.value = e;
     }
   });
 
   return (
-    <group ref={group} position={[VITRINES[2].x, CASE.y - 0.1, VITRINES[2].z]} rotation={[0.24, 0.4, 0]}>
+    <group ref={group} position={[VITRINES[2].x, CASE.y - 0.1, VITRINES[2].z]} rotation={[0.24, 0.4, 0, "ZXY"]}>
       {sheets.map((m, i) => (
         <mesh key={i} geometry={plane} material={m} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3 - i * 0.34, 0]} renderOrder={3 - i} />
       ))}
@@ -288,6 +315,7 @@ export function VitrineCorridor() {
     <group ref={root}>
       <Colonnade />
       <Cases />
+      <Shafts />
       <VoiceRings />
       <StockMatrix />
       <MarketTerrain />

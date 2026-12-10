@@ -3,7 +3,7 @@
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { glassMaterial, MIST } from "./materials";
+import { glassMaterial, MIST, SIGNAL } from "./materials";
 import { barHeight, MAKERS, MONTHS } from "@/lib/market";
 import { MARKET_Z, smooth } from "@/lib/rail";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -16,6 +16,7 @@ const FLOOR = -1.62;
 const dummy = new THREE.Object3D();
 const PAST = new THREE.Color("#D5DEE9");
 const NOW = new THREE.Color("#8C9DB5");
+const QUIET = new THREE.Color("#E4EAF1");
 const tint = new THREE.Color();
 
 /** Month and maker names, lettered on the floor around the slab. One texture, one draw. */
@@ -63,16 +64,19 @@ export function TelemetryMesh() {
     m.uniforms.uFogFar = { value: 70 };
     return m;
   }, []);
+  const marker = useRef<THREE.Mesh>(null!);
+  const markerInk = useRef<THREE.MeshBasicMaterial>(null);
+  const letters = useRef<THREE.MeshBasicMaterial>(null);
   const lettering = useMemo(labels, []);
   const grid = useMemo(
     () =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uColor: { value: new THREE.Color("#FAFBFD") }, uInk: { value: new THREE.Color("#1C2331") }, uMist: { value: MIST } },
+        uniforms: { uFade: { value: 0 }, uColor: { value: new THREE.Color("#FAFBFD") }, uInk: { value: new THREE.Color("#1C2331") }, uMist: { value: MIST } },
         vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
         fragmentShader: /* glsl */ `
-          varying vec2 vP; uniform vec3 uColor; uniform vec3 uInk;
+          varying vec2 vP; uniform float uFade; uniform vec3 uColor; uniform vec3 uInk;
           void main() {
             vec2 g = vP / ${PITCH.toFixed(2)};
             vec2 d = abs(fract(g) - .5) / fwidth(g);
@@ -81,7 +85,7 @@ export function TelemetryMesh() {
             float outside = length(max(q, 0.));
             float fade = exp(-outside * .55);
             float slab = 1. - smoothstep(.0, .06, outside - .3);
-            gl_FragColor = vec4(mix(uColor, uInk, line * .55), max(slab * .62, line * .3 * fade));
+            gl_FragColor = vec4(mix(uColor, uInk, line * .55), max(slab * .62, line * .3 * fade) * uFade);
             #include <colorspace_fragment>
           }`,
       }),
@@ -96,11 +100,15 @@ export function TelemetryMesh() {
   useFrame((_, dt) => {
     const s = useSceneStore.getState();
     const { t } = s.rail;
-    const visible = t > 5.02 && t < 7.7;
+    const visible = t > 5.28 && t < 7.7;
     root.current.visible = visible;
     if (!visible) return;
 
-    const rise = smooth(5.15, 6, t);
+    const rise = smooth(5.4, 6.1, t);
+    const fade = smooth(5.28, 5.6, t);
+    material.uniforms.uFade.value = fade;
+    grid.uniforms.uFade.value = fade;
+    if (letters.current) letters.current.opacity = fade;
     const k = 1 - Math.exp(-dt * 5);
     const tints = geometry.getAttribute("aTint") as THREE.InstancedBufferAttribute;
     const glow = geometry.getAttribute("aGlow") as THREE.InstancedBufferAttribute;
@@ -118,10 +126,12 @@ export function TelemetryMesh() {
       dummy.updateMatrix();
       mesh.current.setMatrixAt(i, dummy.matrix);
 
-      const hot = s.hoveredBar?.maker === maker && s.hoveredBar?.month === month ? 1 : 0;
+      const hot = !s.hoveredBar ? 0 : s.hoveredBar.maker !== maker ? -1 : s.hoveredBar.month === month ? 1 : 0;
       glow.setX(i, glow.getX(i) + (hot - glow.getX(i)) * (1 - Math.exp(-dt * 14)));
-      const sameRow = s.hoveredBar?.maker === maker ? 0.45 : 0;
-      tint.lerpColors(PAST, NOW, q === s.quarter ? 1 : sameRow);
+      // Focus one maker by quietening the rest. Heights are the data, so they never move for effect.
+      const focus = s.hoveredBar ? (s.hoveredBar.maker === maker ? 1 : -1) : 0;
+      tint.lerpColors(PAST, NOW, focus > 0 ? 1 : q === s.quarter ? 1 : 0);
+      if (focus < 0) tint.lerp(QUIET, 0.85);
       tints.setXYZ(
         i,
         tints.getX(i) + (tint.r - tints.getX(i)) * k,
@@ -129,6 +139,17 @@ export function TelemetryMesh() {
         tints.getZ(i) + (tint.b - tints.getZ(i)) * k,
       );
     }
+    const spot = marker.current;
+    const on = s.hoveredBar ? 1 : 0;
+    if (s.hoveredBar) {
+      const x = (s.hoveredBar.month - (COLS - 1) / 2) * PITCH;
+      const z = (s.hoveredBar.maker - (ROWS - 1) / 2) * PITCH;
+      const g = markerInk.current!.opacity < 0.02 ? 1 : 1 - Math.exp(-dt * 16);
+      spot.position.x += (x - spot.position.x) * g;
+      spot.position.z += (z - spot.position.z) * g;
+    }
+    markerInk.current!.opacity += (on * 0.4 - markerInk.current!.opacity) * (1 - Math.exp(-dt * 12));
+    spot.visible = markerInk.current!.opacity > 0.01;
     tints.needsUpdate = true;
     glow.needsUpdate = true;
     mesh.current.instanceMatrix.needsUpdate = true;
@@ -151,7 +172,11 @@ export function TelemetryMesh() {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} renderOrder={1}>
         <planeGeometry args={[lettering.span, lettering.span]} />
-        <meshBasicMaterial map={lettering.texture} transparent depthWrite={false} fog={false} />
+        <meshBasicMaterial ref={letters} map={lettering.texture} transparent depthWrite={false} fog={false} />
+      </mesh>
+      <mesh ref={marker} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} renderOrder={1}>
+        <planeGeometry args={[0.94, 0.94]} />
+        <meshBasicMaterial ref={markerInk} color={SIGNAL} transparent opacity={0} depthWrite={false} fog={false} />
       </mesh>
       <instancedMesh
         ref={mesh}

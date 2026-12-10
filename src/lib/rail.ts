@@ -56,11 +56,11 @@ const AFTER: Key[] = [
   [3.0, 0, 0.34, -25.7, 0, 0.05, -34, 35],
   [4.0, 0, 0.9, -43, 0, 0.9, -54, 38],
   [4.5, 8, 9, -50, 0, 1, MARKET_Z, 30],
-  [5.4, 19, 17, MARKET_Z + 23, 0.9, -1, MARKET_Z, 27],
-  [6.0, 17.5, 14.5, MARKET_Z + 22, 0.9, -1.1, MARKET_Z, 27],
-  [7.0, 9, 13.5, MARKET_Z + 26, 0.9, -1.2, MARKET_Z, 27],
+  [5.4, 19, 17, MARKET_Z + 23, -1.9, -1.7, MARKET_Z, 33.5],
+  [6.0, 17.5, 14.5, MARKET_Z + 22, -1.9, -1.8, MARKET_Z, 33.5],
+  [7.0, 9, 13.5, MARKET_Z + 26, -1.9, -1.2, MARKET_Z, 33.5],
   [7.45, 0, 7, MARKET_Z - 6, 0, 1.6, CLOSING_Z, 30],
-  [8.0, 0, 1.5, CLOSING_Z + 17, 0, 0.15, CLOSING_Z, 30],
+  [8.0, 0, 1.35, CLOSING_Z + 20.5, 0, -0.25, CLOSING_Z, 29],
 ];
 
 function sample(keys: Key[], t: number, out: Pose) {
@@ -74,8 +74,10 @@ function sample(keys: Key[], t: number, out: Pose) {
   out.fov = mix(a[7], b[7], k);
 }
 
-/** Where the camera should be at `t`. `portrait` is 0 on wide screens, 1 on phones. */
-export function poseAt(t: number, portrait: number, out: Pose) {
+/** Where the camera should be at `t`, for a window of this shape. */
+export function poseAt(t: number, aspect: number, out: Pose) {
+  /** 0 on wide screens, 1 on phones. */
+  const portrait = clamp01((1.15 - aspect) / 0.35);
   if (t <= 2) sample(BEFORE, t, out);
   else if (t < 3) {
     const d = dwell(t - 2);
@@ -88,6 +90,11 @@ export function poseAt(t: number, portrait: number, out: Pose) {
     out.target.set(0.1 * side, 0.05, z - 8.3);
     out.fov = 35;
   } else sample(AFTER, t, out);
+
+  // Squarer windows (tablets) get a wider lens for the two compositions that sit between text.
+  const square = Math.min(0.32, Math.max(0, 1.6 / aspect - 1)) * (1 - portrait) * smooth(5.2, 5.6, t);
+  out.fov *= 1 + square * 1.15;
+  out.target.y -= 3.4 * square * smooth(7.3, 8, t);
 
   if (portrait > 0) {
     // On a phone the object sits above the words, so centre it and look a little lower.
@@ -107,8 +114,8 @@ export function poseAt(t: number, portrait: number, out: Pose) {
     }
     if (t > 5) {
       const end = smooth(7.2, 7.9, t);
-      out.fov = mix(out.fov, out.fov * mix(2.4, 1.75, end), portrait);
-      out.target.x += 1.1 * (1 - end) * portrait;
+      out.fov = mix(out.fov, out.fov * mix(2.06, 1.75, end), portrait);
+      out.target.x += 3.2 * (1 - end) * smooth(5, 5.4, t) * portrait;
       out.target.y -= 2.3 * end * portrait;
     }
   }

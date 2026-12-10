@@ -3,7 +3,7 @@
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
 import { ScrambleText } from "./ScrambleText";
-import { setAudio, tick } from "@/lib/audio";
+import { chime, setAudio, tick } from "@/lib/audio";
 import { CHAPTERS } from "@/lib/rail";
 import { goTo, openModule } from "@/lib/scroll";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -30,6 +30,9 @@ export function HUD() {
     gsap.ticker.add(draw);
     return () => gsap.ticker.remove(draw);
   }, []);
+
+  // Silent unless the visitor has turned audio on.
+  useEffect(() => chime(chapter), [chapter]);
 
   const toggleAudio = () => {
     setAudio(!audio);

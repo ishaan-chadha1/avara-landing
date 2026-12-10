@@ -27,6 +27,7 @@ export function HeroPrism({ high }: { high: boolean }) {
   const glass = useMemo(() => prismMaterial(high), [high]);
   const room = useFBO(high ? 1024 : 512, high ? 640 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const geometry = useMemo(shell, []);
+  const cache = useRef({ t: -1, fov: 0, width: 0, height: 0, age: 0, position: new THREE.Vector3(), quaternion: new THREE.Quaternion() });
   const caustic = useMemo(causticMaterial, []);
 
   useFrame((state, dt) => {
@@ -36,6 +37,12 @@ export function HeroPrism({ high }: { high: boolean }) {
     root.current.visible = visible;
     if (!visible) return;
     root.current.position.z = closing ? CLOSING_Z : 0;
+
+    // The glass dissolves just before the lens would touch it. Measured from the camera itself, which
+    // trails the scroll, so it holds at any speed and in both directions.
+    const opacity = closing ? smooth(7.05, 7.35, rail.t) : smooth(1.6, 2.3, state.camera.position.z);
+    glass.uniforms.uOpacity.value = opacity;
+    prism.current.visible = opacity > 0.002;
 
     // Layer 1 keeps the prism out of the floor's mirror pass, which cannot refract.
     state.camera.layers.enable(1);
@@ -47,7 +54,7 @@ export function HeroPrism({ high }: { high: boolean }) {
     const drift = Math.sin(time * 0.16) * 0.1 * (1 - still * 0.6);
     const rx = -rail.py * TILT * MOTION;
     // A phone sees it head on, so turn it until one face catches the spectrum.
-    const ry = REST + (state.size.width < state.size.height ? 0.3 : 0) + rail.px * TILT * MOTION + drift;
+    const ry = REST + (state.size.width < state.size.height ? 0.3 * (1 - smooth(0.35, 0.8, closing ? 0 : rail.t)) : 0) + rail.px * TILT * MOTION + drift;
     m.rotation.x += (rx - m.rotation.x) * d;
     m.rotation.y += (ry - m.rotation.y) * d;
     m.position.y = 0.12 + Math.sin(time * 0.42) * 0.028;
@@ -57,6 +64,27 @@ export function HeroPrism({ high }: { high: boolean }) {
     caustic.uniforms.uTime.value = time * (1 - still * 0.55);
     caustic.uniforms.uStrength.value = closing ? 1 - still * 0.35 : 1 - smooth(0.7, 1.05, rail.t);
 
+    if (!m.visible) return;
+
+    // Redrawing the room is the dearest thing on this screen. At rest it barely changes, so refresh it
+    // now and then; the moment the camera, the scroll or the window moves, go back to every frame.
+    const c = cache.current;
+    const resting =
+      c.t === rail.t &&
+      Math.abs(c.fov - (state.camera as THREE.PerspectiveCamera).fov) < 0.01 &&
+      c.width === state.size.width &&
+      c.height === state.size.height &&
+      c.position.distanceToSquared(state.camera.position) < 1e-8 &&
+      1 - Math.abs(c.quaternion.dot(state.camera.quaternion)) < 1e-9;
+    c.age = resting ? c.age + 1 : 0;
+    const redraw = c.age < 3 || c.age % 10 === 0;
+    c.t = rail.t;
+    c.fov = (state.camera as THREE.PerspectiveCamera).fov;
+    c.width = state.size.width;
+    c.height = state.size.height;
+    c.position.copy(state.camera.position);
+    c.quaternion.copy(state.camera.quaternion);
+
     // What the prism sees behind it: the room without the prism.
     const { gl, scene, camera } = state;
     m.updateWorldMatrix(true, false);
@@ -64,6 +92,8 @@ export function HeroPrism({ high }: { high: boolean }) {
     glass.uniforms.uInverse.value.copy(m.matrixWorld).invert();
     glass.uniforms.uViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     glass.uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2))) / (state.size.height * state.viewport.dpr);
+    glass.uniforms.uRoom.value = room.texture;
+    if (!redraw) return;
     // The room is hazy to the eye and clear through the glass.
     const fog = scene.fog as THREE.Fog;
     const { near, far } = fog;
@@ -76,7 +106,6 @@ export function HeroPrism({ high }: { high: boolean }) {
     m.visible = true;
     HAZE.near.value = fog.near = near;
     HAZE.far.value = fog.far = far;
-    glass.uniforms.uRoom.value = room.texture;
   });
 
   return (

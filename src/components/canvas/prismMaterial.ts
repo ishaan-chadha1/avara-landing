@@ -20,12 +20,13 @@ export function prismMaterial(high: boolean) {
       uInverse: { value: new THREE.Matrix4() },
       uViewProjection: { value: new THREE.Matrix4() },
       uPixel: { value: 0.001 },
+      uOpacity: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vP;
       void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uRoom; uniform float uIor; uniform float uSpread; uniform float uBlur; uniform float uPixel;
+      uniform sampler2D uRoom; uniform float uIor; uniform float uSpread; uniform float uBlur; uniform float uPixel; uniform float uOpacity;
       uniform mat4 uInverse; uniform mat4 uViewProjection; uniform mat4 modelMatrix;
       varying vec3 vP;
       const float H = ${PRISM.half.toFixed(3)}; const float R = ${PRISM.inradius.toFixed(3)}; const float B = ${PRISM.round.toFixed(3)};
@@ -127,7 +128,7 @@ export function prismMaterial(high: boolean) {
         }
         vec3 r = normalize(mat3(modelMatrix) * reflect(d, n));
         vec3 col = mix(sum / weight, studio(r), fresnel(c, uIor));
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col, alpha * uOpacity);
         #include <colorspace_fragment>
       }`,
   });

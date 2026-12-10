@@ -68,7 +68,13 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     measure();
     const trigger = ScrollTrigger.create({ start: 0, end: "max", onUpdate: update, onRefresh: () => (measure(), update()) });
     lenis?.on("scroll", ScrollTrigger.update);
-    const raf = (time: number) => lenis?.raf(time * 1000);
+    const raf = (time: number, delta: number) => {
+      if (!lenis) return;
+      lenis.raf(time * 1000);
+      const { rail } = useSceneStore.getState();
+      rail.v += (lenis.velocity - rail.v) * (1 - Math.exp(-delta * 0.007));
+      if (Math.abs(rail.v) < 0.001) rail.v = 0;
+    };
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
     const observer = new ResizeObserver(() => ScrollTrigger.refresh());

@@ -3,6 +3,7 @@ import { JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { SceneRoot } from "@/components/canvas/SceneRoot";
+import { CursorReticle } from "@/components/dom/CursorReticle";
 import { HUD } from "@/components/dom/HUD";
 import { PilotDrawer } from "@/components/dom/PilotDrawer";
 import { Preloader } from "@/components/dom/Preloader";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <HUD />
           {children}
         </SmoothScroll>
+        <CursorReticle />
         <PilotDrawer />
         <Preloader />
         <noscript>

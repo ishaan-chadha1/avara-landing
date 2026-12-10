@@ -15,6 +15,8 @@ export interface Rail {
   /** 0-1 through the pinned floor simulation. */
   sim: number;
   cameraZ: number;
+  /** Smoothed scroll velocity, in pixels per frame; signed. */
+  v: number;
   /** Pointer in -1..1, already damped by consumers. */
   px: number;
   py: number;
@@ -41,7 +43,7 @@ interface SceneState {
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
-  rail: { t: 0, progress: 0, sim: 0, cameraZ: 12, px: 0, py: 0, reveal: -1 },
+  rail: { t: 0, progress: 0, sim: 0, cameraZ: 12, v: 0, px: 0, py: 0, reveal: -1 },
   chapter: 0,
   vitrine: -1,
   hoveredVitrine: -1,

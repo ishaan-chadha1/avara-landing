@@ -1,4 +1,4 @@
-/** Two synthesised sounds, no files: a glass tick and a very quiet room tone. Off by default. */
+/** Synthesised, no files: a glass tick, a chapter note and a very quiet room tone. Off by default. */
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let room: { stop: () => void } | null = null;
@@ -66,6 +66,28 @@ export function tick(pitch = 1) {
     g.gain.setValueAtTime(level, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + decay + 0.02);
+  }
+}
+
+/** A new chapter: one struck glass note, stepping up the scale, gone in under 80ms. */
+export function chime(chapter: number) {
+  if (!on || !ctx || !master) return;
+  const t = ctx.currentTime;
+  const base = 880 * Math.pow(2, [0, 2, 4, 7, 9][chapter % 5] / 12);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 5200;
+  filter.connect(master);
+  for (const [ratio, level, decay] of [[1, 0.09, 0.078], [2.01, 0.04, 0.06], [3.02, 0.016, 0.04]]) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = base * ratio;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g).connect(filter);
     o.start(t);
     o.stop(t + decay + 0.02);
   }
