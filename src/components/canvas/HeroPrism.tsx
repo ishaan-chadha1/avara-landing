@@ -1,0 +1,90 @@
+"use client";
+
+import { useFBO } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import * as THREE from "three";
+import { causticMaterial, HAZE } from "./materials";
+import { PRISM, prismMaterial } from "./prismMaterial";
+import { CLOSING_Z, MOTION, smooth } from "@/lib/rail";
+import { useSceneStore } from "@/store/useSceneStore";
+
+const FLOOR = -1.62;
+/** One arris towards the camera, so two faces catch different light. */
+const REST = Math.PI - 0.06;
+const TILT = THREE.MathUtils.degToRad(8);
+
+/** The shell the shader marches inside: a plain triangular cylinder, a hair larger than the glass. */
+function shell() {
+  const g = new THREE.CylinderGeometry((PRISM.inradius + 0.015) * 2, (PRISM.inradius + 0.015) * 2, (PRISM.half + 0.015) * 2, 3);
+  g.rotateY(Math.PI);
+  return g;
+}
+
+export function HeroPrism({ high }: { high: boolean }) {
+  const root = useRef<THREE.Group>(null!);
+  const prism = useRef<THREE.Mesh>(null!);
+  const glass = useMemo(() => prismMaterial(high), [high]);
+  const room = useFBO(high ? 1024 : 512, high ? 640 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const geometry = useMemo(shell, []);
+  const caustic = useMemo(causticMaterial, []);
+
+  useFrame((state, dt) => {
+    const { rail } = useSceneStore.getState();
+    const closing = rail.t > 4;
+    const visible = rail.t < 1.32 || rail.t > 7.05;
+    root.current.visible = visible;
+    if (!visible) return;
+    root.current.position.z = closing ? CLOSING_Z : 0;
+
+    // Layer 1 keeps the prism out of the floor's mirror pass, which cannot refract.
+    state.camera.layers.enable(1);
+
+    const time = state.clock.elapsedTime * MOTION;
+    const still = closing ? smooth(7.4, 8, rail.t) : 0;
+    const d = 1 - Math.exp(-dt * 3.2);
+    const m = prism.current;
+    const drift = Math.sin(time * 0.16) * 0.1 * (1 - still * 0.6);
+    const rx = -rail.py * TILT * MOTION;
+    // A phone sees it head on, so turn it until one face catches the spectrum.
+    const ry = REST + (state.size.width < state.size.height ? 0.3 : 0) + rail.px * TILT * MOTION + drift;
+    m.rotation.x += (rx - m.rotation.x) * d;
+    m.rotation.y += (ry - m.rotation.y) * d;
+    m.position.y = 0.12 + Math.sin(time * 0.42) * 0.028;
+
+    // Crossing the glass: the colours pull apart, then settle.
+    glass.uniforms.uSpread.value = 0.04 + 0.14 * Math.exp(-Math.pow((rail.t - 1.0) / 0.12, 2));
+    caustic.uniforms.uTime.value = time * (1 - still * 0.55);
+    caustic.uniforms.uStrength.value = closing ? 1 - still * 0.35 : 1 - smooth(0.7, 1.05, rail.t);
+
+    // What the prism sees behind it: the room without the prism.
+    const { gl, scene, camera } = state;
+    m.updateWorldMatrix(true, false);
+    camera.updateMatrixWorld();
+    glass.uniforms.uInverse.value.copy(m.matrixWorld).invert();
+    glass.uniforms.uViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    glass.uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2))) / (state.size.height * state.viewport.dpr);
+    // The room is hazy to the eye and clear through the glass.
+    const fog = scene.fog as THREE.Fog;
+    const { near, far } = fog;
+    HAZE.near.value = fog.near = closing ? 24 : 13;
+    HAZE.far.value = fog.far = closing ? 58 : 44;
+    m.visible = false;
+    gl.setRenderTarget(room);
+    gl.render(scene, camera);
+    gl.setRenderTarget(null);
+    m.visible = true;
+    HAZE.near.value = fog.near = near;
+    HAZE.far.value = fog.far = far;
+    glass.uniforms.uRoom.value = room.texture;
+  });
+
+  return (
+    <group ref={root}>
+      <mesh ref={prism} geometry={geometry} material={glass} layers={1} renderOrder={5} rotation={[0, REST, 0]} />
+      <mesh material={caustic} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.012, 0]}>
+        <planeGeometry args={[9, 6]} />
+      </mesh>
+    </group>
+  );
+}

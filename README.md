@@ -1,0 +1,16 @@
+# Avara Intelligence website
+
+The full brief is in `SPEC.md`.
+
+```
+npm install
+npm run dev        # http://localhost:3000
+npm run typecheck
+npm run build && npm start
+```
+
+- **Copy** lives in `src/components/dom/` (one file per section).
+- **Camera path** is one table of keyframes in `src/lib/rail.ts`.
+- **Market numbers** are in `src/data/ev2w-2025.json` (VAHAN registrations, 2025). Never edit a number without its source.
+- **Forms** post to `ENQUIRY_WEBHOOK_URL` (see `.env.example`). Until it is set, production tells visitors the request was not sent.
+- Add `?debug` to the address and read `window.__avara` for draw calls and frame rate.

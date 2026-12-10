@@ -1,0 +1,129 @@
+import * as THREE from "three";
+
+/**
+ * The page is one camera move. Scroll position becomes `t`, measured in stops:
+ *
+ *   0-1  hero, pinned            1-2  through the glass to the first vitrine
+ *   2-3  corridor, pinned        3-4  out of the corridor into white
+ *   4-5  product section         5-6  rise over the market sculpture
+ *   6-7  telemetry, pinned       7-8  down to the prism, seen from a distance
+ *
+ * Even stops start when a section reaches the top of the screen; odd ones when it unpins.
+ */
+export const SECTIONS = ["hero", "corridor", "product", "telemetry", "closing"] as const;
+
+export const CHAPTERS = ["OVERVIEW", "ECOSYSTEM", "FLOOR", "TELEMETRY", "PILOT"] as const;
+
+export const VITRINES = [
+  { z: -10, x: 1.9 },
+  { z: -22, x: -1.9 },
+  { z: -34, x: 1.9 },
+] as const;
+
+export const MARKET_Z = -74;
+export const CLOSING_Z = -118;
+
+export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+export const smooth = (a: number, b: number, v: number) => {
+  const x = clamp01((v - a) / (b - a));
+  return x * x * (3 - 2 * x);
+};
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** Corridor progress (0-1) to vitrine index (0-2), resting at each one. Never quite still. */
+export function dwell(c: number) {
+  const step = smooth(0.2, 0.42, c) + smooth(0.6, 0.82, c);
+  return step * 0.94 + c * 2 * 0.06;
+}
+
+export interface Pose {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  fov: number;
+}
+
+type Key = [t: number, px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov: number];
+
+const BEFORE: Key[] = [
+  [0.0, -1.75, 0.3, 7.5, -1.75, 0.12, 0, 35],
+  [0.62, -1.25, 0.28, 6.5, -1.1, 0.12, 0, 35],
+  [1.0, 0, 0.16, 1.9, 0, 0.1, -6, 40],
+  [1.24, 0, 0.16, -0.6, 0, 0.1, -9, 44],
+  [2.0, 0, 0.34, -1.7, 0, 0.05, -10, 35],
+];
+
+const AFTER: Key[] = [
+  [3.0, 0, 0.34, -25.7, 0, 0.05, -34, 35],
+  [4.0, 0, 0.9, -43, 0, 0.9, -54, 38],
+  [4.5, 8, 9, -50, 0, 1, MARKET_Z, 30],
+  [5.4, 19, 17, MARKET_Z + 23, 0.9, -1, MARKET_Z, 27],
+  [6.0, 17.5, 14.5, MARKET_Z + 22, 0.9, -1.1, MARKET_Z, 27],
+  [7.0, 9, 13.5, MARKET_Z + 26, 0.9, -1.2, MARKET_Z, 27],
+  [7.45, 0, 7, MARKET_Z - 6, 0, 1.6, CLOSING_Z, 30],
+  [8.0, 0, 1.5, CLOSING_Z + 17, 0, 0.15, CLOSING_Z, 30],
+];
+
+function sample(keys: Key[], t: number, out: Pose) {
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const a = keys[i];
+  const b = keys[i + 1];
+  const k = smooth(a[0], b[0], t);
+  out.position.set(mix(a[1], b[1], k), mix(a[2], b[2], k), mix(a[3], b[3], k));
+  out.target.set(mix(a[4], b[4], k), mix(a[5], b[5], k), mix(a[6], b[6], k));
+  out.fov = mix(a[7], b[7], k);
+}
+
+/** Where the camera should be at `t`. `portrait` is 0 on wide screens, 1 on phones. */
+export function poseAt(t: number, portrait: number, out: Pose) {
+  if (t <= 2) sample(BEFORE, t, out);
+  else if (t < 3) {
+    const d = dwell(t - 2);
+    const i = Math.round(Math.min(2, d));
+    const rest = 1 - Math.min(1, Math.abs(d - i) * 2);
+    const z = mix(-1.7, -25.7, d / 2);
+    // Lean away from each case while resting, then straighten to pass it.
+    const side = Math.sign(VITRINES[i].x) * rest * rest;
+    out.position.set(-0.3 * side, 0.34, z);
+    out.target.set(0.1 * side, 0.05, z - 8.3);
+    out.fov = 35;
+  } else sample(AFTER, t, out);
+
+  if (portrait > 0) {
+    // On a phone the object sits above the words, so centre it and look a little lower.
+    const heroHold = 1 - smooth(0.6, 1, t);
+    out.position.x = mix(out.position.x, out.position.x + 1.75 * heroHold, portrait);
+    out.target.x = mix(out.target.x, out.target.x + 1.75 * heroHold, portrait);
+    out.position.z += 5.4 * heroHold * portrait;
+    out.target.y -= 1.5 * heroHold * portrait;
+    if (t > 1.5 && t < 3.4) {
+      const d = t <= 2 ? 0 : t < 3 ? dwell(t - 2) : 2;
+      const i = Math.round(Math.min(2, d));
+      const rest = smooth(1.5, 2, t) * (1 - smooth(3, 3.4, t)) * (1 - Math.min(1, Math.abs(d - i) * 2));
+      out.position.x += VITRINES[i].x * 0.95 * rest * portrait;
+      out.target.x += VITRINES[i].x * 0.95 * rest * portrait;
+      out.target.y -= 0.95 * rest * portrait;
+      out.fov = mix(out.fov, 46, portrait);
+    }
+    if (t > 5) {
+      const end = smooth(7.2, 7.9, t);
+      out.fov = mix(out.fov, out.fov * mix(2.4, 1.75, end), portrait);
+      out.target.x += 1.1 * (1 - end) * portrait;
+      out.target.y -= 2.3 * end * portrait;
+    }
+  }
+}
+
+/** For people who prefer reduced motion: hold a still frame per stop, never a moving camera. */
+export function snapT(t: number) {
+  if (t < 1) return 0;
+  if (t < 2.31) return 2;
+  if (t < 2.71) return 2.51;
+  if (t < 3.5) return 3;
+  if (t < 5.5) return 4;
+  if (t < 7.5) return 6.4;
+  return 8;
+}
+
+/** 0 when the visitor prefers reduced motion: objects hold still, not only the camera. */
+export const MOTION = typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;

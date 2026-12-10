@@ -1,0 +1,273 @@
+"use client";
+
+import { Environment, Lightformer, MeshReflectorMaterial, PerformanceMonitor } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { ChromaticAberration, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
+import { BlendFunction } from "postprocessing";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { HeroPrism } from "./HeroPrism";
+import { HAZE, MIST, skyMaterial } from "./materials";
+import { TelemetryMesh } from "./TelemetryMesh";
+import { VitrineCorridor } from "./VitrineCorridor";
+import { mix, type Pose, poseAt, smooth, snapT } from "@/lib/rail";
+import { useSceneStore } from "@/store/useSceneStore";
+
+const FLOOR = -1.62;
+
+function CameraRig({ reduced }: { reduced: boolean }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const pose = useRef<Pose>({ position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 35 });
+  const eye = useRef(new THREE.Vector3(-1.75, 0.3, 12));
+  const look = useRef(new THREE.Vector3(-1.75, 0.12, 0));
+  const pointer = useRef({ x: 0, y: 0 });
+
+  useFrame((_, dt) => {
+    const { rail } = useSceneStore.getState();
+    const aspect = size.width / size.height;
+    const portrait = THREE.MathUtils.clamp((1.15 - aspect) / 0.35, 0, 1);
+    poseAt(reduced ? snapT(rail.t) : rail.t, portrait, pose.current);
+
+    // The reveal starts further back and settles into the hero framing.
+    const reveal = reduced ? 1 : Math.max(0, rail.reveal);
+    pose.current.position.z += (1 - reveal) * 4.5;
+
+    const k = reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9);
+    const jump = eye.current.distanceTo(pose.current.position) > 60;
+    eye.current.lerp(pose.current.position, jump ? 1 : k);
+    look.current.lerp(pose.current.target, jump ? 1 : k);
+
+    const p = pointer.current;
+    const pk = 1 - Math.exp(-dt * 2.6);
+    p.x += ((reduced ? 0 : rail.px) - p.x) * pk;
+    p.y += ((reduced ? 0 : rail.py) - p.y) * pk;
+    const reach = rail.t > 5 && rail.t < 7.2 ? 0.7 : 0.13;
+    camera.position.set(eye.current.x + p.x * reach, eye.current.y + p.y * reach * 0.6, eye.current.z);
+    camera.lookAt(look.current);
+    if (Math.abs(camera.fov - pose.current.fov) > 0.01) {
+      camera.fov += (pose.current.fov - camera.fov) * (jump ? 1 : k);
+      camera.updateProjectionMatrix();
+    }
+    rail.cameraZ = camera.position.z;
+  }, -1);
+  return null;
+}
+
+function Daylight({ high }: { high: boolean }) {
+  const sun = useRef<THREE.DirectionalLight>(null!);
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    sun.current.target.position.set(0, 0, -20);
+    sun.current.target.updateMatrixWorld();
+    // Nothing that casts a shadow moves, so the sun is rendered once and kept.
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    const id = setTimeout(() => (gl.shadowMap.needsUpdate = true), 400);
+    return () => clearTimeout(id);
+  }, [gl]);
+  return (
+    <>
+      <hemisphereLight args={["#FFFFFF", "#C9D2DE", 0.85]} />
+      <directionalLight
+        ref={sun}
+        position={[15, 17, -11]}
+        intensity={2.1}
+        color="#FFFBF4"
+        castShadow
+        shadow-mapSize={high ? [4096, 4096] : [2048, 2048]}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-20}
+        shadow-camera-near={1}
+        shadow-camera-far={60}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.03}
+        shadow-radius={4}
+      />
+      <Environment resolution={256} frames={1} environmentIntensity={0.55}>
+        <color attach="background" args={["#C6CFDB"]} />
+        <Lightformer intensity={2.6} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[9, 9, 1]} />
+        <Lightformer intensity={3.4} position={[6, 1.5, 3]} rotation-y={-Math.PI / 2.4} scale={[1.4, 7, 1]} />
+        <Lightformer intensity={2.2} position={[-6, 2, -2]} rotation-y={Math.PI / 2} scale={[3, 6, 1]} />
+        <Lightformer intensity={1.6} position={[0, 1, -7]} scale={[7, 2.4, 1]} />
+        <Lightformer color="#1B2230" intensity={1} position={[3.4, 0.5, 5]} rotation-y={-2.6} scale={[0.7, 6, 1]} />
+        <Lightformer color="#222B3A" intensity={1} position={[-4.4, 0, 4]} rotation-y={2.4} scale={[0.9, 6, 1]} />
+      </Environment>
+    </>
+  );
+}
+
+function Ground({ high }: { high: boolean }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR, -55]} receiveShadow>
+      <planeGeometry args={[180, 190]} />
+      {high ? (
+        <MeshReflectorMaterial
+          color="#DCE0E6"
+          roughness={0.85}
+          metalness={0}
+          mirror={0.35}
+          mixStrength={0.3}
+          mixBlur={1}
+          blur={[380, 110]}
+          resolution={512}
+          depthScale={0.9}
+          minDepthThreshold={0.3}
+          maxDepthThreshold={1.3}
+          envMapIntensity={0.4}
+        />
+      ) : (
+        <meshStandardMaterial color="#BFC3C8" roughness={0.95} envMapIntensity={0.4} />
+      )}
+    </mesh>
+  );
+}
+
+function Lens() {
+  const ca = useRef<{ offset: THREE.Vector2 }>(null);
+  const offset = useMemo(() => new THREE.Vector2(0.0002, 0.0002), []);
+  useFrame(() => {
+    const { t } = useSceneStore.getState().rail;
+    const cross = Math.exp(-Math.pow((t - 1.1) / 0.1, 2));
+    const v = 0.00025 + 0.005 * cross;
+    ca.current?.offset.set(v, v * 0.6);
+  });
+  return (
+    <EffectComposer multisampling={2} enableNormalPass={false}>
+      <ChromaticAberration ref={ca as never} offset={offset} radialModulation modulationOffset={0.25} />
+      <Vignette offset={0.38} darkness={0.2} />
+      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.05} />
+    </EffectComposer>
+  );
+}
+
+/** Compiles every shader and uploads every buffer before the page is allowed to scroll. */
+function CompileGate() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const hidden: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if (!o.visible) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      try {
+        await gl.compileAsync(scene, camera);
+      } catch {
+        /* a driver without parallel compile: the first frames compile instead */
+      }
+      hidden.forEach((o) => (o.visible = false));
+      await new Promise((r) => setTimeout(r, 250));
+      if (live) useSceneStore.getState().set({ compiled: true });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
+/** Draw calls and frame time, for `?debug` and automated checks. */
+function Probe() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [gl]);
+  const acc = useRef({ n: 0, t: 0, worst: 0 });
+  useFrame((_, dt) => {
+    const a = acc.current;
+    a.n++;
+    a.t += dt;
+    a.worst = Math.max(a.worst, dt);
+    const w = window as unknown as { __avara: object };
+    const calls = gl.info.render.calls;
+    const triangles = gl.info.render.triangles;
+    gl.info.reset();
+    if (a.n >= 30) {
+      w.__avara = { calls, triangles, fps: Math.round(a.n / a.t), worstMs: Math.round(a.worst * 1000), t: useSceneStore.getState().rail.t, dpr: gl.getPixelRatio() };
+      acc.current = { n: 0, t: 0, worst: 0 };
+    }
+  }, -2);
+  return null;
+}
+
+export default function SceneCanvas() {
+  const [env] = useState(() => {
+    const touch = matchMedia("(pointer: coarse)").matches;
+    return {
+      high: !touch && window.innerWidth >= 900,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      debug: process.env.NODE_ENV !== "production" || location.search.includes("debug"),
+    };
+  });
+  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 1.5));
+  const sky = useMemo(skyMaterial, []);
+
+  useEffect(() => {
+    const { rail } = useSceneStore.getState();
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      rail.px = (e.clientX / window.innerWidth) * 2 - 1;
+      rail.py = 1 - (e.clientY / window.innerHeight) * 2;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    return () => window.removeEventListener("pointermove", move);
+  }, []);
+
+  return (
+    <Canvas
+      flat
+      shadows="percentage"
+      dpr={dpr}
+      camera={{ fov: 35, near: 0.1, far: 160, position: [-1.75, 0.3, 12] }}
+      gl={{ antialias: !env.high, powerPreference: "high-performance", stencil: false }}
+      eventSource={document.body}
+      eventPrefix="client"
+    >
+      <color attach="background" args={[MIST]} />
+      <fog attach="fog" args={[MIST, 6, 17]} />
+      <FogByChapter />
+      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
+      <CameraRig reduced={env.reduced} />
+      <mesh material={sky} renderOrder={-10} frustumCulled={false}>
+        <sphereGeometry args={[1, 24, 16]} />
+      </mesh>
+      <Suspense fallback={null}>
+        <Daylight high={env.high} />
+        <Ground high={env.high} />
+        <HeroPrism high={env.high} />
+        <VitrineCorridor />
+        <TelemetryMesh />
+        <CompileGate />
+      </Suspense>
+      {env.high && !env.reduced && <Lens />}
+      {env.debug && <Probe />}
+    </Canvas>
+  );
+}
+
+/** Thick haze behind the hero words, clear air in the corridor, long sight over the sculpture. */
+function FogByChapter() {
+  const scene = useThree((s) => s.scene);
+  useFrame((_, dt) => {
+    const { t } = useSceneStore.getState().rail;
+    const fog = scene.fog as THREE.Fog;
+    const clear = smooth(0.35, 1.1, t);
+    const far = t > 4.6 && t < 7.3;
+    const end = t >= 7.3;
+    const k = 1 - Math.exp(-dt * 5);
+    fog.near += ((far ? 34 : end ? 15 : mix(6, 14, clear)) - fog.near) * k;
+    fog.far += ((far ? 72 : end ? 30 : mix(17, 42, clear)) - fog.far) * k;
+    HAZE.near.value = fog.near;
+    HAZE.far.value = fog.far;
+  });
+  return null;
+}
