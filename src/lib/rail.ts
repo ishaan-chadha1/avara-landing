@@ -101,8 +101,8 @@ export function poseAt(t: number, aspect: number, out: Pose) {
     const heroHold = 1 - smooth(0.6, 1, t);
     out.position.x = mix(out.position.x, out.position.x + 1.75 * heroHold, portrait);
     out.target.x = mix(out.target.x, out.target.x + 1.75 * heroHold, portrait);
-    out.position.z += 5.4 * heroHold * portrait;
-    out.target.y -= 1.5 * heroHold * portrait;
+    out.position.z += 7.6 * heroHold * portrait;
+    out.target.y -= 2.3 * heroHold * portrait;
     if (t > 1.5 && t < 3.4) {
       const d = t <= 2 ? 0 : t < 3 ? dwell(t - 2) : 2;
       const i = Math.round(Math.min(2, d));

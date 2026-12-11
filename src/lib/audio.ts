@@ -3,12 +3,14 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let room: { stop: () => void } | null = null;
 let on = false;
+const LEVEL = 0.5;
+let ducked = false;
 
 function ensure() {
   if (ctx) return;
   ctx = new AudioContext();
   master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = ducked ? LEVEL / 2 : LEVEL;
   master.connect(ctx.destination);
 }
 
@@ -53,6 +55,16 @@ export function setAudio(next: boolean) {
     room?.stop();
     room = null;
   }
+}
+
+/** Half volume while something is in front of the room. */
+export function duck(next: boolean) {
+  ducked = next;
+  if (!ctx || !master) return;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setValueAtTime(master.gain.value, t);
+  master.gain.linearRampToValueAtTime(next ? LEVEL / 2 : LEVEL, t + 0.3);
 }
 
 /** A fingernail on glass. `pitch` shifts it slightly so repeated ticks do not sound canned. */

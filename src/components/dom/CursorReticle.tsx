@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { useEffect, useRef } from "react";
 import { useSceneStore } from "@/store/useSceneStore";
 
-const CONTROLS = ".pill, .toggle button, .toolbar button, .switcher button, .explore, .play, .hud-bl, .wordmark, footer button";
+const CONTROLS = ".pill, .intent-link, .toggle button, .toolbar button, .switcher button, .explore, .play, .hud-bl, .wordmark, footer button";
 
 /** A hairline ring that trails the pointer and opens over anything that responds. The real cursor
  *  stays. The ring frosts only over the 3D scene: over a button it would blur the label. */

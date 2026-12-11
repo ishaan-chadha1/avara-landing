@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { duck } from "@/lib/audio";
 import { sendEnquiry } from "@/lib/enquiry";
 import { lockScroll } from "@/lib/scroll";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -22,6 +23,7 @@ export function PilotDrawer() {
 
   useEffect(() => {
     const d = dialog.current!;
+    duck(open);
     if (open && !d.open) {
       d.showModal();
       lockScroll(true);

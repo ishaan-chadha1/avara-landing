@@ -20,6 +20,9 @@ export interface Rail {
   /** Pointer in -1..1, already damped by consumers. */
   px: number;
   py: number;
+  /** Pointer velocity, smoothed; about 1 for a fast flick, 0 at rest. */
+  pvx: number;
+  pvy: number;
   /** Seconds since the reveal began; -1 before it. */
   reveal: number;
 }
@@ -43,7 +46,7 @@ interface SceneState {
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
-  rail: { t: 0, progress: 0, sim: 0, cameraZ: 12, v: 0, px: 0, py: 0, reveal: -1 },
+  rail: { t: 0, progress: 0, sim: 0, cameraZ: 12, v: 0, px: 0, py: 0, pvx: 0, pvy: 0, reveal: -1 },
   chapter: 0,
   vitrine: -1,
   hoveredVitrine: -1,

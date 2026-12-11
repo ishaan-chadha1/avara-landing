@@ -22,6 +22,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 /** The one canvas. It lives in the layout and is never unmounted. Without WebGL the page still
  *  reads in full over a still daylight gradient. */
 export function SceneRoot() {
+  const drawer = useSceneStore((s) => s.drawer);
   const [webgl, setWebgl] = useState(false);
   useEffect(() => {
     const ctx = document.createElement("canvas").getContext("webgl2");
@@ -30,7 +31,7 @@ export function SceneRoot() {
     setWebgl(Boolean(ctx));
   }, []);
   return (
-    <div className="scene" aria-hidden="true">
+    <div className="scene" data-defocus={drawer} aria-hidden="true">
       {webgl && (
         <Boundary>
           <SceneCanvas />

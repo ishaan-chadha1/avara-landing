@@ -6,8 +6,10 @@ import { ChromaticAberration, EffectComposer, Noise, Vignette } from "@react-thr
 import { BlendFunction } from "postprocessing";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { Atmosphere } from "./Atmosphere";
 import { HeroPrism } from "./HeroPrism";
 import { HAZE, MIST, skyMaterial } from "./materials";
+import { OpticalRipple } from "./OpticalRipple";
 import { TelemetryMesh } from "./TelemetryMesh";
 import { VitrineCorridor } from "./VitrineCorridor";
 import { mix, type Pose, poseAt, smooth, snapT } from "@/lib/rail";
@@ -129,8 +131,18 @@ function Ground({ high }: { high: boolean }) {
 function Lens({ samples }: { samples: number }) {
   const ca = useRef<{ offset: THREE.Vector2 }>(null);
   const offset = useMemo(() => new THREE.Vector2(0.0002, 0.0002), []);
-  useFrame(() => {
-    const { t } = useSceneStore.getState().rail;
+  const vignette = useRef<{ darkness: number }>(null);
+  const ripple = useMemo(() => new OpticalRipple(), []);
+  useEffect(() => () => ripple.dispose(), [ripple]);
+  useFrame((_, dt) => {
+    const { rail, drawer } = useSceneStore.getState();
+    const { t } = rail;
+    const rest = Math.exp(-dt * 5.5);
+    rail.pvx = Math.abs(rail.pvx) < 0.001 ? 0 : rail.pvx * rest;
+    rail.pvy = Math.abs(rail.pvy) < 0.001 ? 0 : rail.pvy * rest;
+    ripple.follow(rail.px, rail.py, rail.pvx, rail.pvy, dt);
+    // The room dims a little while the drawer is open.
+    if (vignette.current) vignette.current.darkness += ((drawer ? 0.36 : 0.2) - vignette.current.darkness) * (1 - Math.exp(-dt * 6));
     const cross = Math.exp(-Math.pow((t - 1.05) / 0.1, 2));
     const v = 0.00025 + 0.005 * cross;
     ca.current?.offset.set(v, v * 0.6);
@@ -138,7 +150,8 @@ function Lens({ samples }: { samples: number }) {
   return (
     <EffectComposer multisampling={samples} enableNormalPass={false}>
       <ChromaticAberration ref={ca as never} offset={offset} radialModulation modulationOffset={0.25} />
-      <Vignette offset={0.38} darkness={0.2} />
+      <primitive object={ripple} />
+      <Vignette ref={vignette as never} offset={0.38} darkness={0.2} />
       <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.05} />
     </EffectComposer>
   );
@@ -268,10 +281,20 @@ export default function SceneCanvas() {
 
   useEffect(() => {
     const { rail } = useSceneStore.getState();
+    let last = 0;
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      rail.px = (e.clientX / window.innerWidth) * 2 - 1;
-      rail.py = 1 - (e.clientY / window.innerHeight) * 2;
+      const x = (e.clientX / window.innerWidth) * 2 - 1;
+      const y = 1 - (e.clientY / window.innerHeight) * 2;
+      const dt = Math.max(8, e.timeStamp - last);
+      last = e.timeStamp;
+      // A pause before this move means a new gesture, not one enormous jump.
+      if (dt < 120) {
+        rail.pvx += (THREE.MathUtils.clamp(((x - rail.px) / dt) * 380, -1, 1) - rail.pvx) * 0.3;
+        rail.pvy += (THREE.MathUtils.clamp(((y - rail.py) / dt) * 380, -1, 1) - rail.pvy) * 0.3;
+      }
+      rail.px = x;
+      rail.py = y;
     };
     window.addEventListener("pointermove", move, { passive: true });
     return () => window.removeEventListener("pointermove", move);
@@ -301,6 +324,7 @@ export default function SceneCanvas() {
         <HeroPrism high={env.high} />
         <VitrineCorridor />
         <TelemetryMesh />
+        <Atmosphere />
         <CompileGate />
       </Suspense>
       {env.high && !env.reduced && <Lens samples={eased > 2 ? 0 : 2} />}
@@ -312,6 +336,7 @@ export default function SceneCanvas() {
 /** Thick haze behind the hero words, clear air in the corridor, long sight over the sculpture. */
 function FogByChapter() {
   const scene = useThree((s) => s.scene);
+  const size = useThree((s) => s.size);
   useFrame((_, dt) => {
     const { t } = useSceneStore.getState().rail;
     const fog = scene.fog as THREE.Fog;
@@ -321,8 +346,10 @@ function FogByChapter() {
     const far = t > 4.6 && t < 7.3;
     const end = t >= 7.3;
     const k = 1 - Math.exp(-dt * 5);
-    fog.near += ((far ? 34 : end ? 15 : mix(mix(6, 7.5, lift), 14, clear)) - fog.near) * k;
-    fog.far += ((far ? 72 : end ? 30 : mix(mix(16, 22, lift), 42, clear)) - fog.far) * k;
+    // A phone stands further back from the prism; move the mist back with it.
+    const back = size.width < size.height ? 6 * (1 - smooth(0.6, 1, t)) : 0;
+    fog.near += ((far ? 34 : end ? 15 : mix(mix(6, 7.5, lift), 14, clear) + back) - fog.near) * k;
+    fog.far += ((far ? 72 : end ? 30 : mix(mix(16, 22, lift), 42, clear) + back) - fog.far) * k;
     HAZE.near.value = fog.near;
     HAZE.far.value = fog.far;
   });

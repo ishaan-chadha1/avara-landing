@@ -2,8 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import { smooth } from "@/lib/rail";
-import { railListeners } from "@/lib/scroll";
+import { tick } from "@/lib/audio";
+import { goTo, openModule, railListeners } from "@/lib/scroll";
 import { useSceneStore } from "@/store/useSceneStore";
+
+const INTENTS = [
+  { label: "Capture showroom voice notes", go: () => openModule("dealmate") },
+  { label: "Prevent fast-mover stockouts", go: () => openModule("recall") },
+  { label: "Track VAHAN EV registrations", go: () => goTo("telemetry") },
+];
 
 export function Hero() {
   const copy = useRef<HTMLDivElement>(null);
@@ -15,6 +22,8 @@ export function Hero() {
       const out = smooth(0.4, 0.78, t);
       if (copy.current) {
         copy.current.style.opacity = String(1 - out);
+        // Faded links must not stay clickable over the scene.
+        copy.current.style.visibility = out === 1 ? "hidden" : "";
         copy.current.style.translate = `0 ${-out * 36}px`;
       }
       if (cue.current) cue.current.style.opacity = String(1 - smooth(0.02, 0.2, t));
@@ -31,6 +40,14 @@ export function Hero() {
           <p className="lede">
             Turning showroom voice notes, SKU movements, and live registration data into daily execution.
           </p>
+          <nav className="intents mono" aria-label="Jump directly to">
+            <p aria-hidden="true">JUMP DIRECTLY TO</p>
+            {INTENTS.map(({ label, go }) => (
+              <button key={label} className="intent-link" onPointerEnter={() => tick(1.04)} onClick={go}>
+                <span aria-hidden="true">→</span> {label}
+              </button>
+            ))}
+          </nav>
         </div>
         <div ref={cue} className="cue mono" data-on={revealed}>
           SCROLL TO ENTER
