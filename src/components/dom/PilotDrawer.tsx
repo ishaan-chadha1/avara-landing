@@ -6,14 +6,14 @@ import { type Problem, sendEnquiry } from "@/lib/enquiry";
 import { PILOT_MESSAGE, whatsappLink } from "@/lib/site";
 import { track } from "@/lib/track";
 import { lockScroll } from "@/lib/scroll";
-import { FormProblem } from "./FormProblem";
+import { FormProblem, PrivacyNote } from "./FormProblem";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FIELDS = [
   { name: "name", label: "Name", autoComplete: "name" },
-  { name: "group", label: "Dealership Group", autoComplete: "organization" },
+  { name: "group", label: "Company", autoComplete: "organization" },
   { name: "city", label: "City", autoComplete: "address-level2" },
-  { name: "brand", label: "OEM Brand", autoComplete: "off" },
+  { name: "brand", label: "What You Sell", autoComplete: "off" },
   { name: "whatsapp", label: "WhatsApp Number", autoComplete: "tel", type: "tel" },
 ];
 
@@ -69,7 +69,7 @@ export function PilotDrawer() {
         ) : (
           <form onSubmit={submit}>
             <h2 id="drawer-title">Start a floor pilot</h2>
-            <p className="lede">One showroom, your own salespeople, fourteen days to set up.</p>
+            <p className="lede">One floor, your own salespeople, fourteen days to set up.</p>
             {FIELDS.map((f) => (
               <label key={f.name}>
                 <span>{f.label}</span>
@@ -78,6 +78,7 @@ export function PilotDrawer() {
             ))}
             <input name="website" className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" />
             {error && <FormProblem problem={error} />}
+            <PrivacyNote />
             <button className="pill mono" disabled={state === "sending"}>
               {state === "sending" ? "SENDING" : "REQUEST PILOT"}
             </button>

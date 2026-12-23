@@ -18,3 +18,12 @@ export function FormProblem({ problem }: { problem: Problem }) {
     </p>
   );
 }
+
+/** Said where the details are typed, not only on the privacy page. Opens in a new tab so a half-filled form survives. */
+export function PrivacyNote() {
+  return (
+    <p className="privacy-note">
+      We use this only to reply to you, and delete it within 90 days. <a href="/privacy" target="_blank">Privacy</a>
+    </p>
+  );
+}

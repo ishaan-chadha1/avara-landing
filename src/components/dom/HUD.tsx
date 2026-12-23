@@ -1,14 +1,16 @@
 "use client";
 
 import gsap from "gsap";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { ScrambleText } from "./ScrambleText";
 import { chime, setAudio, tick } from "@/lib/audio";
 import { CHAPTERS } from "@/lib/rail";
-import { goTo, openModule } from "@/lib/scroll";
+import { goTo, openModule, railListeners } from "@/lib/scroll";
 import { useSceneStore } from "@/store/useSceneStore";
 
 export function HUD() {
+  const pathname = usePathname();
   const chapter = useSceneStore((s) => s.chapter);
   const module = useSceneStore((s) => s.module);
   const audio = useSceneStore((s) => s.audio);
@@ -16,6 +18,7 @@ export function HUD() {
   const bar = useRef<HTMLSpanElement>(null);
   const pct = useRef<HTMLSpanElement>(null);
   const z = useRef<HTMLSpanElement>(null);
+  const hud = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const draw = () => {
@@ -31,6 +34,16 @@ export function HUD() {
     return () => gsap.ticker.remove(draw);
   }, []);
 
+  // Text scrolls under the instruments only after the product scenes. Lay paper behind them there.
+  useEffect(() => {
+    const veil = () => {
+      const { sim, t } = useSceneStore.getState().rail;
+      if (hud.current) hud.current.dataset.veil = String(sim >= 1 && t < 5.02);
+    };
+    railListeners.add(veil);
+    return () => void railListeners.delete(veil);
+  }, []);
+
   // Silent unless the visitor has turned audio on.
   useEffect(() => chime(chapter), [chapter]);
 
@@ -39,8 +52,10 @@ export function HUD() {
     set({ audio: !audio });
   };
 
+  // A page of text needs no instruments over it.
+  if (pathname === "/privacy") return null;
   return (
-    <div className="hud mono">
+    <div ref={hud} className="hud mono">
       <div className="hud-tl">
         <button className="wordmark" onClick={() => goTo("hero")}>
           AVARA INTELLIGENCE

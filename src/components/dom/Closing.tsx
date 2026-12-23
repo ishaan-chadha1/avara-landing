@@ -6,7 +6,7 @@ import { type Problem, sendEnquiry } from "@/lib/enquiry";
 import { goTo, openModule } from "@/lib/scroll";
 import { CONTACT_EMAIL, PILOT_MESSAGE, whatsappLink } from "@/lib/site";
 import { track } from "@/lib/track";
-import { FormProblem } from "./FormProblem";
+import { FormProblem, PrivacyNote } from "./FormProblem";
 import { useSceneStore } from "@/store/useSceneStore";
 
 export function Closing() {
@@ -27,7 +27,7 @@ export function Closing() {
       <h2>Deploy on your showroom floor in 14 days.</h2>
       <div className="doors">
         <div className="door">
-          <p>For Dealership Groups</p>
+          <p>For Dealers &amp; Exporters</p>
           <div className="door-actions">
             <button className="pill mono" onClick={() => (tick(0.9), set({ drawer: true }))}>
               START A FLOOR PILOT
@@ -57,6 +57,7 @@ export function Closing() {
           )}
           {brief === "sent" && <p role="status">Request received. The brief will come to your inbox.</p>}
           {error && brief !== "sent" && <FormProblem problem={error} />}
+          {(brief === "open" || brief === "sending") && <PrivacyNote />}
         </div>
       </div>
       <footer className="mono">
@@ -67,6 +68,8 @@ export function Closing() {
         <a href={`mailto:${CONTACT_EMAIL}`} onClick={() => track("email_click", { from: "footer" })}>
           {CONTACT_EMAIL.toUpperCase()}
         </a>
+        {/* A plain link: the text page starts fresh, without the scroll scenes this page is built on. */}
+        <a href="/privacy">PRIVACY</a>
         <span className="links">
           <button onClick={() => openModule("dealmate")}>DEALMATE</button>
           <button onClick={() => openModule("recall")}>RECALL</button>

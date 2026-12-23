@@ -7,22 +7,22 @@ import { useSceneStore } from "@/store/useSceneStore";
 
 const CARDS = [
   {
-    eyebrow: "01 / FLOOR SALES",
+    eyebrow: "01 / FOR THE SALESPERSON",
     name: "DealMate",
-    line: "A salesperson speaks for fifteen seconds after a walk-in. The lead, the quote and the next call are written down before the next customer arrives.",
-    spec: "VOICE NOTE → LEAD → FOLLOW-UP",
+    line: "Speak for fifteen seconds after a customer leaves. DealMate writes the record, spots what was missed and tells you who to call first.",
+    spec: "VOICE NOTE → RECORD → NEXT CALL",
   },
   {
-    eyebrow: "02 / INVENTORY",
+    eyebrow: "02 / FOR THE DEALER",
     name: "Recall",
-    line: "Every model, colour and variant on your floor, watched against what customers are asking for, so the fast mover is reordered before it runs out.",
-    spec: "SKU → DEMAND → REORDER",
+    line: "Your whole sales team in one view. See who’s losing customers, why, and which one to save today.",
+    spec: "TEAM → REASON → CUSTOMER",
   },
   {
-    eyebrow: "03 / TELEMETRY",
+    eyebrow: "03 / FOR THE MARKET",
     name: "Market Engine",
-    line: "Registrations, subsidy changes and price bands across the country, read as one moving surface beneath your own numbers.",
-    spec: "VAHAN → POLICY → PRICE BAND",
+    line: "How many electric two-wheelers each maker registered, month by month, so you can read your own floor against the country.",
+    spec: "VAHAN → MAKER → MONTH",
   },
 ];
 
@@ -51,7 +51,7 @@ export function Corridor() {
             <p className="lede">{c.line}</p>
             <ScrambleText className="mono spec" text={c.spec} play={hovered === i || active === i} />
             <button className="mono explore" aria-label={`Explore ${c.name}`} onClick={() => openVitrine(i)}>
-              EXPLORE MODULE <span aria-hidden="true">→</span>
+              LOOK INSIDE <span aria-hidden="true">→</span>
             </button>
           </article>
         ))}

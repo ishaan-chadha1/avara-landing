@@ -1,8 +1,8 @@
-/** Set this to a file in /public (for example "/audio/voice-note.mp3") once a real note is recorded.
- *  Until then the browser's own Indian English voice reads the line. */
-export const RECORDING: string | null = null;
+import { NOTE } from "./note";
 
-export const LINE = "Customer Rajesh, interested in 450 X. Wants exchange valuation on old Activa. Call back tomorrow, 4 PM.";
+/** Set this to a file in /public (for example "/audio/voice-note.mp3") once a real note is recorded.
+ *  Until then the browser's own Hindi voice reads the line, or its Indian English one. */
+export const RECORDING: string | null = null;
 
 export const canPlay = () => RECORDING !== null || "speechSynthesis" in window;
 
@@ -33,17 +33,20 @@ export function playNote(onProgress: (p: number) => void, onEnd: () => void): ()
 
   const synth = window.speechSynthesis;
   synth.cancel();
-  const say = new SpeechSynthesisUtterance(LINE);
   const voices = synth.getVoices();
-  const voice = voices.find((v) => /^en[-_]IN/i.test(v.lang)) ?? voices.find((v) => /^en/i.test(v.lang));
+  const hindi = voices.find((v) => /^hi/i.test(v.lang));
+  const voice = hindi ?? voices.find((v) => /^en[-_]IN/i.test(v.lang)) ?? voices.find((v) => /^en/i.test(v.lang));
+  // Only a Hindi voice can read the note as it was said; an English one reads what it means.
+  const line = hindi ? NOTE.devanagari : NOTE.english;
+  const say = new SpeechSynthesisUtterance(line);
   if (voice) say.voice = voice;
-  say.lang = "en-IN";
-  say.rate = 0.92;
+  say.lang = voice?.lang ?? "en-IN";
+  say.rate = 0.95;
   // Speech reports words, not time: glide towards the last word heard, at roughly reading pace.
   let heard = 0;
   let shown = 0;
   let last = 0;
-  say.onboundary = (e) => (heard = e.charIndex / LINE.length);
+  say.onboundary = (e) => (heard = e.charIndex / line.length);
   const run = (now: number) => {
     const dt = last ? (now - last) / 1000 : 0;
     last = now;
