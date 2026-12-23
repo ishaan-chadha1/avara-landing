@@ -76,7 +76,7 @@ export function glassMaterial({ instancedLook = false, edges = false, body = 0.4
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         vec3 v = normalize(vW - cameraPosition);
-        float f = .05 + .95 * pow(1. - abs(dot(n, v)), 4.2);
+        float f = .05 + .95 * pow(max(1. - abs(dot(n, v)), 0.), 4.2);
         vec3 refr = vec3(
           studio(refract(v, n, 1. / (uIor - .035))).r,
           studio(refract(v, n, 1. / uIor)).g,
@@ -137,7 +137,7 @@ export function frostMaterial(body = 0.2) {
       void main() {
         vec3 n = normalize(vN);
         vec3 v = normalize(vW - cameraPosition);
-        float f = pow(1. - abs(dot(n, v)), 3.);
+        float f = pow(max(1. - abs(dot(n, v)), 0.), 3.);
         vec2 e = min(vUv, 1. - vUv) / max(fwidth(vUv), vec2(1e-5));
         float line = 1. - smoothstep(.5, 1.6, min(e.x, e.y));
         vec3 col = mix(vec3(.955, .968, .982), studio(reflect(v, n)), .25 + .5 * f);
@@ -222,7 +222,7 @@ export function terrainMaterial() {
         float line = (1. - smoothstep(.8, 1.9, d)) * mix(.62, 1., major);
         vec3 v = normalize(vW - cameraPosition);
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
-        float f = pow(1. - abs(dot(n, v)), 3.);
+        float f = pow(max(1. - abs(dot(n, v)), 0.), 3.);
         vec3 glass = mix(vec3(.88, .91, .945), studio(reflect(v, n)), .35 + .5 * f);
         vec3 ink = vec3(.02, .035, .07);
         glass *= mix(.62, 1.08, smoothstep(-.35, .4, vH));

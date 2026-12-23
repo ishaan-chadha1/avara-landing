@@ -56,7 +56,8 @@ function beamMaterial(color: string, seed: number) {
       uniform vec3 uColor; uniform float uTime; uniform float uGrow; uniform float uFade; uniform float uFocus; uniform float uSeed;
       varying vec2 vUv;
       void main() {
-        float across = abs(vUv.y * 2. - 1.);
+        // Smoothed edges can read a hair outside 0-1, and past 1 the pow() below has no answer.
+        float across = min(abs(vUv.y * 2. - 1.), 1.);
         float front = uGrow * 1.12;
         float drawn = smoothstep(front, front - .12, vUv.x);
         // The light itself: a bright spine in a soft body, thinning with distance.
@@ -94,7 +95,8 @@ function spillMaterial() {
         vec2 p = vP - vec2(-2.6, .1); float len = length(p); float ang = atan(p.y, p.x);
         vec3 col = vec3(0.); float a = 0.;
         for (int i = 0; i < 3; i++) {
-          float k = exp(-pow((ang - (float(1 - i) * .17 - .1)) / .062, 2.));
+          float off = (ang - (float(1 - i) * .17 - .1)) / .062;
+          float k = exp(-off * off);
           col += uColors[i] * k; a += k;
         }
         col /= max(a, 1e-3);
@@ -143,9 +145,11 @@ export function NoteBeams() {
       // The bar keeps its own loudness for its whole journey.
       const turn = Math.floor((i * GAP + flow) / reach);
       const shown = smooth(front + 0.1, front - 0.5, back) * smooth(0, -0.24, back) * smooth(-reach, -reach + 0.9, back);
-      dummy.position.set(ENTRY + back, Y, 0);
-      const h = loudness(i - turn * BARS) * mix(1, 0.72, portrait) * shown * (1 - leave);
-      dummy.scale.set(shown > 0.01 ? 0.026 : 0, h, 0.026);
+      // A hidden bar waits far below the floor at its real width. Squashed to zero width instead, its
+      // lighting divides by zero, and the glass blurs that one bad pixel into a black block.
+      dummy.position.set(ENTRY + back, shown > 0.01 ? Y : -60, 0);
+      const h = Math.max(1e-3, loudness(i - turn * BARS) * mix(1, 0.72, portrait) * shown * (1 - leave));
+      dummy.scale.set(0.026, h, 0.026);
       dummy.updateMatrix();
       wave.current.setMatrixAt(i, dummy.matrix);
     }
