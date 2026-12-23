@@ -73,7 +73,7 @@ export function prismMaterial(high: boolean) {
         vec2 e = smoothstep(vec2(-.02), vec2(.14), uv) * smoothstep(vec2(1.02), vec2(.86), uv);
         return mix(s, textureLod(uRoom, clamp(uv, 0., 1.), uBlur).rgb, e.x * e.y * .9);
       }
-      float fresnel(float c, float ior) { float f = (ior - 1.) / (ior + 1.); f *= f; return f + (1. - f) * pow(1. - c, 5.); }
+      float fresnel(float c, float ior) { float f = (ior - 1.) / (ior + 1.); f *= f; return f + (1. - f) * pow(max(1. - c, 0.), 5.); }
       vec3 trace(vec3 p, vec3 d, float ior) {
         vec3 sum = vec3(0.); float power = 1.; float path = 0.;
         for (int b = 0; b < 4; b++) {
