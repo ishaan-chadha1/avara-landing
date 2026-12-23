@@ -82,7 +82,7 @@ main :is(a, button, input, form, .vitrine-card[data-on="true"], .frame, .door) {
 .hud::before, .hud::after { content: ""; position: absolute; left: 0; right: 0; opacity: 0; transition: opacity 0.3s; }
 .hud::before { top: 0; height: 118px; background: linear-gradient(#f7f9fc 62%, transparent); }
 .hud::after { bottom: 0; height: 84px; background: linear-gradient(transparent, #f7f9fc 52%); z-index: -1; }
-.hud[data-veil="true"]::before, .hud[data-veil="true"]::after { opacity: 1; }
+.hud[data-head="true"]::before, .hud[data-foot="true"]::after { opacity: 1; }
 .hud button { pointer-events: auto; }
 .hud-tl { top: var(--edge); left: var(--edge); display: grid; gap: 3px; }
 .wordmark { font-weight: 700; padding: 4px 0; margin: -4px 0; }
@@ -298,8 +298,8 @@ h1 { font-size: clamp(2.5rem, 4.7vw, 5.4rem); }
 .metrics dd { font-size: clamp(2.6rem, 7.4vw, 6.6rem); line-height: 1.05; letter-spacing: -0.07em; white-space: nowrap; }
 .metrics dt { color: var(--ink-secondary); }
 
-/* 04b Two trades, two people */
-.fields-of-work, .people { max-width: 1240px; margin: 0 auto; padding: 16vh var(--edge) 0; }
+/* 04b Two trades */
+.fields-of-work { max-width: 1240px; margin: 0 auto; padding: 16vh var(--edge) 18vh; }
 .fields-of-work h2 { font-size: clamp(2.1rem, 5vw, 5rem); max-width: 10em; }
 .trades { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 6vw, 96px); margin: clamp(36px, 7vh, 72px) 0 20px; }
 .trades h3 { font-size: clamp(1.6rem, 2.6vw, 2.6rem); }
@@ -309,12 +309,6 @@ h1 { font-size: clamp(2.5rem, 4.7vw, 5.4rem); }
 .trades dt { font-weight: 500; display: flex; align-items: baseline; gap: 9px; }
 .trades dt::before { content: ""; width: 3px; height: 0.85em; border-radius: 9px; background: var(--beam); }
 .trades dd { color: var(--ink-secondary); text-wrap: pretty; }
-.people { display: grid; grid-template-columns: 1fr 2fr; gap: 24px clamp(28px, 6vw, 96px); align-items: baseline; padding-bottom: 18vh; }
-.people h2 { font-size: 1.25rem; letter-spacing: -0.015em; }
-.people li { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 18px 0; border-top: 1px solid var(--border-hairline); }
-.people li:last-child { border-bottom: 1px solid var(--border-hairline); }
-.people b { font-size: clamp(1.7rem, 3.6vw, 3.4rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; }
-.people span { color: var(--ink-secondary); }
 
 /* 05 Telemetry */
 #telemetry { height: 260vh; }
@@ -503,10 +497,9 @@ footer a { color: inherit; text-decoration: none; }
   .metrics > div { border-bottom: 0; padding: 20px 0; }
   .metrics > div + div { border-left: 0; }
   .metrics dd { font-size: 4.6rem; }
-  .fields-of-work, .people { padding-top: 11vh; }
+  .fields-of-work { padding-top: 11vh; padding-bottom: 14vh; }
   .trades { grid-template-columns: 1fr; gap: 56px; }
   .trades blockquote { margin: 18px 0 16px; min-height: 0; }
-  .people { grid-template-columns: 1fr; padding-bottom: 14vh; }
   .market header { top: 84px; right: var(--edge); width: auto; gap: 8px; }
   .market header .lede { max-width: none; font-size: 15px; line-height: 1.4; min-height: 4.2em; }
   .readout { left: var(--edge); right: var(--edge); top: auto; bottom: 204px; width: auto; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }

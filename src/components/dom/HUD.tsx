@@ -36,9 +36,14 @@ export function HUD() {
 
   // Text scrolls under the instruments only after the product scenes. Lay paper behind them there.
   useEffect(() => {
+    // The foot lets go as the next scene rises into view, the head only once the last line has passed under it.
     const veil = () => {
+      if (!hud.current) return;
       const { sim, t } = useSceneStore.getState().rail;
-      if (hud.current) hud.current.dataset.veil = String(sim >= 1 && t < 5.02);
+      const after = sim >= 1;
+      const next = after && t >= 5.02 ? (document.getElementById("telemetry")?.getBoundingClientRect().top ?? 0) : Infinity;
+      hud.current.dataset.head = String(after && next > 100);
+      hud.current.dataset.foot = String(after && t < 5.02);
     };
     railListeners.add(veil);
     return () => void railListeners.delete(veil);
