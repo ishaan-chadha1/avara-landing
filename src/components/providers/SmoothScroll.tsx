@@ -19,7 +19,9 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Only the home page is a camera rail; any other page (the 404) scrolls normally.
     if (!document.getElementById("hero")) {
-      useSceneStore.getState().set({ revealed: true });
+      const { rail, set } = useSceneStore.getState();
+      rail.reveal = 1;
+      set({ revealed: true });
       return;
     }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;

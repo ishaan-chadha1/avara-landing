@@ -51,9 +51,27 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.03em; line-height: 1.04; text-
 .lost h1 { font-size: clamp(2.2rem, 5vw, 4.4rem); max-width: 12em; }
 .scene { transition: filter 0.55s var(--ease); }
 .scene[data-defocus="true"] { filter: blur(6px); }
-/* The room racks into focus behind words that were already there. */
-.scene > div { transition: opacity 1.1s ease-out, filter 1.6s var(--ease); }
-.scene[data-ready="false"] > div { opacity: 0; filter: blur(22px); }
+.scene > div { transition: opacity 0.5s ease-out; }
+.scene[data-ready="false"] > div { opacity: 0; }
+
+/* Loader: in the first HTML, so it is the first thing painted. If the scripts never arrive it leaves by itself. */
+.preloader { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: linear-gradient(#dfe5ed, #eef1f5 46%, #dde3eb); animation: give-up 0.5s 26s forwards; }
+@keyframes give-up { to { opacity: 0; visibility: hidden; } }
+.preloader-name { font-weight: 700; position: absolute; left: var(--edge); top: var(--edge); }
+.preloader-mark { width: min(440px, 72vw); display: grid; justify-items: center; gap: clamp(18px, 3.4svh, 34px); }
+.count { display: flex; font-size: clamp(5.4rem, 15vw, 11rem); font-weight: 500; line-height: 0.9; letter-spacing: 0; color: var(--ink-primary); }
+.count span { width: 0.62em; text-align: center; }
+.preloader .voice { width: 100%; height: 54px; }
+/* A ripple runs along the bars from the first paint, before any script has arrived to move the count. */
+.preloader .voice i { animation: ripple 1.9s ease-in-out infinite; }
+@keyframes ripple { 0%, 60%, 100% { transform: scaleY(1); } 30% { transform: scaleY(1.7); } }
+/* The opening lines arrive one after another as the loader lifts. */
+@keyframes arrive { from { opacity: 0; transform: translateY(22px); } }
+.arrived .hero-copy > * { animation: arrive 1s var(--ease) both; }
+.arrived .hero-copy > :nth-child(1) { animation-delay: 0.45s; }
+.arrived .hero-copy > :nth-child(2) { animation-delay: 0.55s; }
+.arrived .hero-copy > :nth-child(3) { animation-delay: 0.7s; }
+.arrived .hero-copy > :nth-child(4) { animation-delay: 0.85s; }
 main { position: relative; z-index: 10; pointer-events: none; }
 main :is(a, button, input, form, .vitrine-card[data-on="true"], .frame, .door) { pointer-events: auto; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
@@ -552,4 +570,5 @@ footer a { color: inherit; text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  .preloader { animation: give-up 0.01s 26s forwards !important; }
 }

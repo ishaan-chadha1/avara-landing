@@ -1,6 +1,6 @@
 # Avara Intelligence website
 
-The original brief is in `SPEC.md`. The site has moved on from it in three places: there is no loading screen, Recall is the dealer and
+The original brief is in `SPEC.md`. The site has moved on from it in two places: Recall is the dealer and
 company view (not stock), and the product section follows one customer through five steps.
 
 ```
@@ -11,6 +11,7 @@ npm run build && npm start
 ```
 
 - **Copy** lives in `src/components/dom/` (one file per section).
+- **The loader** (`src/components/dom/Preloader.tsx`) counts real work listed in `src/lib/loading.ts`: fonts, 3D code, shaders, then every camera stop drawn once out of sight. If something is stuck it opens after 20 seconds anyway.
 - **The voice note** (Sharma ji) is written once, in `src/lib/note.ts`. The opening and the product section both read it.
 - **Lag, Gap, Growth** lines and colours are in `src/lib/split.ts`; the 3D beams are `src/components/canvas/NoteBeams.tsx`.
 - **The five product steps** are listed in `src/lib/journey.ts` and drawn in `src/components/dom/FloorSimulator.tsx`.

@@ -55,7 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <PilotDrawer />
         <Analytics />
         <noscript>
-          <style>{".vitrine-card{opacity:1!important;visibility:visible!important}"}</style>
+          <style>{".preloader{display:none}.vitrine-card{opacity:1!important;visibility:visible!important}"}</style>
         </noscript>
       </body>
     </html>
