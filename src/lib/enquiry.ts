@@ -4,7 +4,7 @@ export type Kind = "pilot" | "brief";
 /** `mailto` is set when the visitor did nothing wrong, so they can still reach us by email. */
 export type Problem = { message: string; mailto?: string };
 
-const LABELS: Record<string, string> = { name: "Name", group: "Dealership group", city: "City", brand: "OEM brand", whatsapp: "WhatsApp", email: "Email" };
+const LABELS: Record<string, string> = { name: "Name", group: "Company", city: "City", brand: "What you sell", whatsapp: "WhatsApp", email: "Email" };
 
 /** An email with what they already typed, so nobody fills the form in twice. */
 export function mailtoFor(kind: Kind, fields: Record<string, unknown>) {

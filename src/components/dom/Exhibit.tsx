@@ -18,24 +18,24 @@ const lakh = (n: number) => `${(n / 100000).toFixed(1)} lakh`;
 const EXHIBITS = [
   {
     eyebrow: "EXHIBIT 01 / DEALMATE",
-    title: "Fifteen seconds after every walk-in.",
+    title: "Fifteen seconds after every customer.",
     steps: [
       ["SPEAK", "The salesperson records a short voice note on the phone already in their pocket. No new app, no typing on the floor."],
-      ["FILE", "Name, model, exchange and the promised call-back are pulled out and written into the lead. What wasn't said stays marked unknown."],
-      ["FOLLOW UP", "A ready message for the rep to send, and the manager's floor view updates before the next customer walks in."],
+      ["KEEP", "The recording, the exact words and what they mean are all kept. What wasn't said stays marked as not mentioned."],
+      ["ACT", "Each morning the salesperson gets a short list: who to call first, and what to say."],
     ],
-    cta: "SEE IT ON THE FLOOR",
+    cta: "SEE IT WORK",
     go: () => openModule("dealmate"),
   },
   {
     eyebrow: "EXHIBIT 02 / RECALL",
-    title: "The fast mover, reordered before it runs out.",
+    title: "One of your people needs help today.",
     steps: [
-      ["WATCH", "Every model, colour and variant on the floor, counted against what customers are asking for that week."],
-      ["WARN", "When enquiries outrun stock on one variant, it lifts and lights, days before the last unit leaves."],
-      ["MOVE", "Transfer from the branch that isn't selling it, or reorder, sent to the dealer principal in one line."],
+      ["SEE", "Every salesperson, every customer they met and every promise they made, in one view."],
+      ["ASK", "Who is losing customers on price this week? Ask it in plain words and get names, not a report."],
+      ["HEAR", "Every number leads back to a customer, and to the voice note where they said it."],
     ],
-    cta: "SEE IT ON THE FLOOR",
+    cta: "SEE IT WORK",
     go: () => openModule("recall"),
   },
   {
@@ -44,7 +44,7 @@ const EXHIBITS = [
     steps: [
       ["REGISTER", `${lakh(total)} electric two-wheelers were registered on VAHAN in ${YEAR}, across every state except Telangana.`],
       ["LEAD", `${leader.name} registered the most: ${nf.format(leader.units)}. The busiest month was ${MONTHS[peak].slice(0, 1)}${MONTHS[peak].slice(1).toLowerCase()}, with ${nf.format(TOTALS[peak])}.`],
-      ["READ", "Policy changes and price bands land as a moving surface, so your own floor is read against the market, not in isolation."],
+      ["READ", "Set your own month beside the country's, and you know whether it was the market or your floor."],
     ],
     cta: "OPEN THE MARKET CHART",
     go: () => goTo("telemetry"),

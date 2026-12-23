@@ -74,8 +74,9 @@ function sample(keys: Key[], t: number, out: Pose) {
   out.fov = mix(a[7], b[7], k);
 }
 
-/** Where the camera should be at `t`, for a window of this shape. */
-export function poseAt(t: number, aspect: number, out: Pose) {
+/** Where the camera should be at `t`, for a window of this shape. `split` is 0-1 while the voice note
+ *  splits in the glass, which happens before `t` leaves 0. */
+export function poseAt(t: number, aspect: number, out: Pose, split = 0) {
   /** 0 on wide screens, 1 on phones. */
   const portrait = clamp01((1.15 - aspect) / 0.35);
   if (t <= 2) sample(BEFORE, t, out);
@@ -118,6 +119,17 @@ export function poseAt(t: number, aspect: number, out: Pose) {
       out.target.x += 3.2 * (1 - end) * smooth(5, 5.4, t) * portrait;
       out.target.y -= 2.3 * end * portrait;
     }
+  }
+
+  // While the note splits, stand back and to one side: the note enters left, the answers leave right.
+  const k = smooth(0.02, 0.2, split) * (1 - smooth(0.02, 0.6, t));
+  if (k > 0 && t < 1) {
+    out.position.x = mix(out.position.x, mix(0.42, 0, portrait), k);
+    out.position.y = mix(out.position.y, 0.42, k);
+    out.position.z = mix(out.position.z, mix(10.7, 18.2, portrait), k);
+    out.target.x = mix(out.target.x, mix(0.42, 0, portrait), k);
+    out.target.y = mix(out.target.y, mix(0.02, -2.75, portrait), k);
+    out.target.z = mix(out.target.z, 0, k);
   }
 }
 

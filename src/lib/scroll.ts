@@ -1,5 +1,7 @@
 import type Lenis from "lenis";
+import { RECALL_FROM, simAt } from "./journey";
 import { SECTIONS } from "./rail";
+import { heroScroll } from "./split";
 import { type Module, useSceneStore } from "@/store/useSceneStore";
 
 let lenis: Lenis | null = null;
@@ -37,7 +39,8 @@ export function scrollTo(y: number, duration = 2) {
 export function scrollToT(t: number, duration = 1.4) {
   if (stops.length < 10) return;
   const i = Math.min(8, Math.floor(t));
-  scrollTo(stops[i] + (stops[Math.min(9, i + 1)] - stops[i]) * (t - i), duration);
+  const along = i === 0 ? heroScroll(0, t) : t - i;
+  scrollTo(stops[i] + (stops[Math.min(9, i + 1)] - stops[i]) * along, duration);
 }
 
 /** Off the home page (the 404), product links go home instead of scrolling a page that isn't there. */
@@ -47,9 +50,17 @@ export const goTo = (section: (typeof SECTIONS)[number]) => home() || scrollTo(t
 
 export function openModule(module: Module) {
   if (home()) return;
-  useSceneStore.getState().set({ module });
-  scrollTo(top("floor-pin") + 2);
+  goToSim(module === "recall" ? RECALL_FROM : 0);
 }
+
+/** One step of the customer's journey through the product section. */
+export function goToSim(step: number) {
+  const pin = document.getElementById("floor-pin");
+  if (pin) scrollTo(top("floor-pin") + 2 + (pin.offsetHeight - window.innerHeight) * simAt(step));
+}
+
+/** The moment the three beams have landed. */
+export const goToSplit = () => home() || scrollTo(stops[1] * heroScroll(0.86), 3.4);
 
 /** Several things can hold the page still at once (the drawer, an open exhibit). It moves again
  *  only when every one of them has let go. */

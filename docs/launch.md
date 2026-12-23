@@ -19,6 +19,11 @@ If "Anyone" is missing, the Workspace admin has to allow sharing outside the org
 Every enquiry is emailed to core@ and added to the sheet: pilots on a `pilot` tab, brief requests on a `brief` tab.
 To email other people too, add a `NOTIFY` script property with every address, comma-separated.
 
+**The 90-day promise.** The privacy page says enquiries are deleted within 90 days. In the editor, pick **startCleanup**
+and press **Run** once, and allow the extra Gmail permission. Every night after that, older rows are deleted from the sheet
+and the notification emails are binned. It never touches other emails or your replies, so delete those yourself if they
+repeat someone's details. If you change `KEEP_DAYS`, change `/privacy` too.
+
 After changing the script later: **Deploy → Manage deployments → Edit → New version**. The URL stays the same.
 
 If a request can't be delivered, the visitor sees a link that opens an email to core@ with their answers filled in.

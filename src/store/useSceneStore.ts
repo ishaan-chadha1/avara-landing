@@ -10,6 +10,8 @@ export type Segment = "volume" | "share" | "policy";
 export interface Rail {
   /** Position along the whole page, in stops. See lib/rail.ts. */
   t: number;
+  /** 0-1 as the voice note splits, before `t` starts to move. See lib/split.ts. */
+  split: number;
   /** 0-1 over the full document. */
   progress: number;
   /** 0-1 through the pinned floor simulation. */
@@ -49,7 +51,7 @@ interface SceneState {
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
-  rail: { t: 0, progress: 0, sim: 0, cameraZ: 12, v: 0, px: 0, py: 0, pvx: 0, pvy: 0, reveal: -1 },
+  rail: { t: 0, split: 0, progress: 0, sim: 0, cameraZ: 12, v: 0, px: 0, py: 0, pvx: 0, pvy: 0, reveal: -1 },
   chapter: 0,
   vitrine: -1,
   hoveredVitrine: -1,

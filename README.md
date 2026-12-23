@@ -1,6 +1,7 @@
 # Avara Intelligence website
 
-The full brief is in `SPEC.md`.
+The original brief is in `SPEC.md`. The site has moved on from it in three places: there is no loading screen, Recall is the dealer and
+company view (not stock), and the product section follows one customer through five steps.
 
 ```
 npm install
@@ -10,6 +11,10 @@ npm run build && npm start
 ```
 
 - **Copy** lives in `src/components/dom/` (one file per section).
+- **The voice note** (Sharma ji) is written once, in `src/lib/note.ts`. The opening and the product section both read it.
+- **Lag, Gap, Growth** lines and colours are in `src/lib/split.ts`; the 3D beams are `src/components/canvas/NoteBeams.tsx`.
+- **The five product steps** are listed in `src/lib/journey.ts` and drawn in `src/components/dom/FloorSimulator.tsx`.
+- **Privacy** is `src/app/privacy/page.tsx`. Its 90 days must match `KEEP_DAYS` in `ops/enquiry-to-sheet.gs`.
 - **Camera path** is one table of keyframes in `src/lib/rail.ts`.
 - **Market numbers** are in `src/data/ev2w-2025.json` (VAHAN registrations, 2025). Never edit a number without its source.
 - **Voice sample**: put a recording in `public/audio/` and set `RECORDING` in `src/lib/voice.ts`. Until then the browser's own voice reads the line.

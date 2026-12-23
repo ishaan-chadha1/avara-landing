@@ -207,8 +207,8 @@ function VoiceRings() {
   );
 }
 
-/** 02. Stock on hand: 4 x 4 x 2 tiles. Every few seconds one runs short, lifts and lights. */
-function StockMatrix() {
+/** 02. A sales team: 4 x 4 x 2 tiles. Every few seconds one needs help, lifts and lights. */
+function TeamMatrix() {
   const COUNT = 32;
   const group = useRef<THREE.Group>(null!);
   const mesh = useRef<THREE.InstancedMesh>(null!);
@@ -317,7 +317,7 @@ export function VitrineCorridor() {
       <Cases />
       <Shafts />
       <VoiceRings />
-      <StockMatrix />
+      <TeamMatrix />
       <MarketTerrain />
     </group>
   );

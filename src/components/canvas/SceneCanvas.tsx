@@ -8,6 +8,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Atmosphere } from "./Atmosphere";
 import { HeroPrism } from "./HeroPrism";
+import { NoteBeams } from "./NoteBeams";
 import { HAZE, MIST, skyMaterial } from "./materials";
 import { OpticalRipple } from "./OpticalRipple";
 import { TelemetryMesh } from "./TelemetryMesh";
@@ -29,7 +30,7 @@ function CameraRig({ reduced }: { reduced: boolean }) {
   useFrame((state, dt) => {
     const { rail, exhibit } = useSceneStore.getState();
     const aspect = size.width / size.height;
-    poseAt(reduced ? snapT(rail.t) : rail.t, aspect, pose.current);
+    poseAt(reduced ? snapT(rail.t) : rail.t, aspect, pose.current, reduced ? Number(rail.split > 0.08) : rail.split);
 
     // Flying into a case: blend from the rail to the exhibit, slower than the rail itself moves.
     const x = away.current;
@@ -335,6 +336,7 @@ export default function SceneCanvas() {
         <Daylight high={env.high} />
         <Ground high={env.high && eased < 1} />
         <HeroPrism high={env.high} />
+        <NoteBeams />
         <VitrineCorridor />
         <TelemetryMesh />
         <Atmosphere />

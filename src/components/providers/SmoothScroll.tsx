@@ -4,8 +4,10 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { type ReactNode, useEffect } from "react";
+import { RECALL_FROM, simStepAt } from "@/lib/journey";
 import { clamp01, dwell, SECTIONS } from "@/lib/rail";
-import { lockScroll, railListeners, scrollToT, setLenis, setStops } from "@/lib/scroll";
+import { heroT, splitAt } from "@/lib/split";
+import { railListeners, scrollToT, setLenis, setStops } from "@/lib/scroll";
 import { track } from "@/lib/track";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -25,7 +27,6 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     setLenis(lenis);
     history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
-    if (!useSceneStore.getState().revealed) lockScroll(true, "preloader");
 
     let stops: number[] = [];
     let furthest = 0;
@@ -51,6 +52,8 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       while (i < 8 && y >= stops[i + 1]) i++;
       // The closing section is one screen tall, so the rail ends as it arrives.
       rail.t = i >= 8 ? 8 : i + clamp01((y - stops[i]) / Math.max(1, stops[i + 1] - stops[i]));
+      rail.split = i > 0 ? 1 : splitAt(rail.t);
+      if (i === 0) rail.t = heroT(rail.t);
       if (max - y < 2) rail.t = 8;
       rail.progress = clamp01(y / Math.max(1, max));
       rail.sim = clamp01((y - sim[0]) / sim[1]);
@@ -63,7 +66,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
         const near = Math.round(d);
         if (Math.abs(d - near) < 0.3) vitrine = near;
       }
-      const simStep = rail.sim < 0.33 ? 0 : rail.sim < 0.67 ? 1 : 2;
+      const simStep = simStepAt(rail.sim);
       const patch: Parameters<typeof s.set>[0] = {};
       if (chapter !== s.chapter) {
         patch.chapter = chapter;
@@ -73,7 +76,10 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
         }
       }
       if (vitrine !== s.vitrine) patch.vitrine = vitrine;
-      if (simStep !== s.simStep) patch.simStep = simStep;
+      if (simStep !== s.simStep) {
+        patch.simStep = simStep;
+        patch.module = simStep < RECALL_FROM ? "dealmate" : "recall";
+      }
       if (s.hoveredBar && (t < 5.75 || t > 7.25)) patch.hoveredBar = null;
       if (Object.keys(patch).length) s.set(patch);
       railListeners.forEach((f) => f());

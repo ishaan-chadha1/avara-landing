@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { causticMaterial, HAZE } from "./materials";
 import { PRISM, prismMaterial } from "./prismMaterial";
 import { CLOSING_Z, MOTION, smooth } from "@/lib/rail";
+import { splitLeave } from "@/lib/split";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR = -1.62;
@@ -60,9 +61,11 @@ export function HeroPrism({ high }: { high: boolean }) {
     m.position.y = 0.12 + Math.sin(time * 0.42) * 0.028;
 
     // Crossing the glass: the colours pull apart, then settle.
-    glass.uniforms.uSpread.value = 0.04 + 0.14 * Math.exp(-Math.pow((rail.t - 1.0) / 0.12, 2));
+    // Splitting the note pulls them apart too, for as long as the beams are out.
+    const lit = closing ? 0 : smooth(0.34, 0.6, rail.split) * (1 - splitLeave(rail.t));
+    glass.uniforms.uSpread.value = 0.04 + 0.05 * lit + 0.14 * Math.exp(-Math.pow((rail.t - 1.0) / 0.12, 2));
     caustic.uniforms.uTime.value = time * (1 - still * 0.55);
-    caustic.uniforms.uStrength.value = closing ? 1 - still * 0.35 : 1 - smooth(0.7, 1.05, rail.t);
+    caustic.uniforms.uStrength.value = closing ? 1 - still * 0.35 : (1 - smooth(0.7, 1.05, rail.t)) * (1 - 0.8 * smooth(0.05, 0.3, rail.split));
 
     if (!m.visible) return;
 
@@ -77,7 +80,9 @@ export function HeroPrism({ high }: { high: boolean }) {
       c.position.distanceToSquared(state.camera.position) < 1e-8 &&
       1 - Math.abs(c.quaternion.dot(state.camera.quaternion)) < 1e-9;
     c.age = resting ? c.age + 1 : 0;
-    const redraw = c.age < 3 || c.age % 10 === 0;
+    // The beams move on their own, and the glass must show them moving.
+    const beams = !closing && rail.split > 0.08 && rail.t < 0.4;
+    const redraw = c.age < 3 || c.age % (beams ? 2 : 10) === 0;
     c.t = rail.t;
     c.fov = (state.camera as THREE.PerspectiveCamera).fov;
     c.width = state.size.width;

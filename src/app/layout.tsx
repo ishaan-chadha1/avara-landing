@@ -9,16 +9,15 @@ import { CursorReticle } from "@/components/dom/CursorReticle";
 import { Exhibit } from "@/components/dom/Exhibit";
 import { HUD } from "@/components/dom/HUD";
 import { PilotDrawer } from "@/components/dom/PilotDrawer";
-import { Preloader } from "@/components/dom/Preloader";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import "./globals.css";
 
 const satoshi = localFont({ src: "./fonts/Satoshi-Variable.woff2", weight: "300 900", variable: "--font-satoshi", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: "variable", variable: "--font-jb", display: "swap" });
 
-const TITLE = "Avara Intelligence: systems for automotive retail";
+const TITLE = "Avara Intelligence: hear why your buyers don't buy";
 const DESCRIPTION =
-  "Turning showroom voice notes, SKU movements, and live registration data into daily execution for India's dealerships.";
+  "Your salespeople send a voice note after every customer. Avara shows what was missed and tells them what to do next. For vehicle dealers and tea exporters.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -32,7 +31,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     locale: "en_IN",
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "A glass prism on a daylight showroom floor, beside the words: Operating intelligence for India's dealership floor." }],
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "A voice note enters a glass prism and leaves as three beams of colour, under the words: Buyers say why they don't buy." }],
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og.jpg"] },
 };
@@ -54,10 +53,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </SmoothScroll>
         <CursorReticle />
         <PilotDrawer />
-        <Preloader />
         <Analytics />
         <noscript>
-          <style>{".preloader{display:none}.vitrine-card{opacity:1!important;visibility:visible!important}"}</style>
+          <style>{".vitrine-card{opacity:1!important;visibility:visible!important}"}</style>
         </noscript>
       </body>
     </html>
