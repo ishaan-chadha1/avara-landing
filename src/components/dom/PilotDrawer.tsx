@@ -2,8 +2,11 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { duck } from "@/lib/audio";
-import { sendEnquiry } from "@/lib/enquiry";
+import { type Problem, sendEnquiry } from "@/lib/enquiry";
+import { PILOT_MESSAGE, whatsappLink } from "@/lib/site";
+import { track } from "@/lib/track";
 import { lockScroll } from "@/lib/scroll";
+import { FormProblem } from "./FormProblem";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FIELDS = [
@@ -19,14 +22,16 @@ export function PilotDrawer() {
   const set = useSceneStore((s) => s.set);
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const whatsapp = whatsappLink(PILOT_MESSAGE);
+  const [error, setError] = useState<Problem | null>(null);
 
   useEffect(() => {
     const d = dialog.current!;
     duck(open);
     if (open && !d.open) {
       d.showModal();
-      lockScroll(true);
+      lockScroll(true, "drawer");
+      track("drawer_open");
     } else if (!open && d.open) d.close();
   }, [open]);
 
@@ -36,6 +41,7 @@ export function PilotDrawer() {
     const problem = await sendEnquiry(e.currentTarget, "pilot");
     setError(problem);
     setState(problem ? "idle" : "sent");
+    if (!problem) track("pilot_submitted");
   };
 
   return (
@@ -46,7 +52,7 @@ export function PilotDrawer() {
       data-lenis-prevent
       onClose={() => {
         set({ drawer: false });
-        lockScroll(false);
+        lockScroll(false, "drawer");
         if (state === "sent") setState("idle");
       }}
       onClick={(e) => e.target === dialog.current && dialog.current.close()}
@@ -71,14 +77,15 @@ export function PilotDrawer() {
               </label>
             ))}
             <input name="website" className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-            {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
-            )}
+            {error && <FormProblem problem={error} />}
             <button className="pill mono" disabled={state === "sending"}>
               {state === "sending" ? "SENDING" : "REQUEST PILOT"}
             </button>
+            {whatsapp && (
+              <a className="wa mono" href={whatsapp} target="_blank" rel="noopener" onClick={() => track("whatsapp_click", { from: "drawer" })}>
+                OR MESSAGE US ON WHATSAPP <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </form>
         )}
       </div>

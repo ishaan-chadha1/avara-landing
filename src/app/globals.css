@@ -30,10 +30,29 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -0.03em; line-height: 1.04; text-
 .sr, .trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .scene { position: fixed; inset: 0; height: 100lvh; z-index: 0; background: linear-gradient(#dfe5ed, #eef1f5 46%, #dde3eb); }
+.skip { position: fixed; left: var(--edge); top: 12px; z-index: 70; padding: 10px 16px; border-radius: 99px; background: var(--ink-primary); color: #fff; text-decoration: none; translate: 0 -200%; transition: translate 0.3s var(--ease); }
+.skip:focus-visible { translate: 0 0; }
+.pill:focus-visible { outline-color: var(--accent-signal); }
+.wa { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--ink-primary); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.25s; }
+.wa:hover { border-color: var(--ink-primary); }
+.drawer .wa { justify-self: center; }
+.door-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.as-table { position: absolute; right: calc(var(--edge) + 96px); bottom: 24px; z-index: 2; }
+.as-table summary { cursor: pointer; list-style: none; color: var(--ink-secondary); padding: 6px 0; }
+.as-table summary::-webkit-details-marker { display: none; }
+.as-table summary:hover { color: var(--ink-primary); }
+.as-table[open] summary { color: var(--ink-primary); }
+.table-wrap { position: absolute; right: 0; bottom: 36px; width: min(760px, calc(100vw - 2 * var(--edge))); max-height: 58vh; overflow: auto; padding: 14px 16px; background: rgba(250, 251, 253, 0.96); border: 1px solid var(--border-hairline); border-radius: 8px; box-shadow: 0 30px 60px -40px rgba(28, 35, 49, 0.4); }
+.table-wrap table { border-collapse: collapse; font: 12px/1.4 var(--mono); font-variant-numeric: tabular-nums; width: 100%; }
+.table-wrap caption { text-align: left; font: 13px/1.4 var(--sans); color: var(--ink-secondary); padding-bottom: 10px; }
+.table-wrap th, .table-wrap td { padding: 5px 7px; text-align: right; border-top: 1px solid var(--border-hairline); white-space: nowrap; }
+.table-wrap th[scope="row"], .table-wrap thead th:first-child { text-align: left; font-family: var(--sans); font-weight: 500; }
+.lost { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 22px; text-align: center; padding: var(--edge); position: relative; z-index: 10; }
+.lost h1 { font-size: clamp(2.2rem, 5vw, 4.4rem); max-width: 12em; }
 .scene { transition: filter 0.55s var(--ease); }
 .scene[data-defocus="true"] { filter: blur(6px); }
 main { position: relative; z-index: 10; pointer-events: none; }
-main :is(button, input, form, .vitrine-card[data-on="true"], .frame, .door) { pointer-events: auto; }
+main :is(a, button, input, form, .vitrine-card[data-on="true"], .frame, .door) { pointer-events: auto; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 
 /* Preloader */
@@ -53,7 +72,7 @@ main :is(button, input, form, .vitrine-card[data-on="true"], .frame, .door) { po
 .switcher i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-secondary); opacity: 0.6; }
 .switcher button { color: var(--ink-secondary); padding: 8px 0; transition: color 0.25s; }
 .switcher button:hover, .switcher button[data-on="true"] { color: var(--ink-primary); }
-.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 20px; border-radius: 99px; background: var(--ink-primary); color: #fff; white-space: nowrap; transition: background 0.25s, scale 0.25s var(--ease); }
+.pill { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 20px; border-radius: 99px; background: var(--ink-primary); color: #fff; white-space: nowrap; transition: background 0.25s, scale 0.25s var(--ease); }
 .pill:hover { background: #2a3347; }
 .pill:active { scale: 0.97; }
 .pill:disabled { opacity: 0.6; cursor: default; }
@@ -98,16 +117,39 @@ h1 { font-size: clamp(2.5rem, 4.7vw, 5.4rem); }
 
 /* 03 Corridor */
 #corridor { height: 420vh; }
-.vitrine-card { position: absolute; top: 50%; width: min(400px, 32vw); padding: 30px; display: grid; gap: 16px; background: var(--bg-surface); backdrop-filter: blur(20px); border: 1px solid var(--border-hairline); border-radius: 6px; opacity: 0; visibility: hidden; transform: translateY(calc(-50% + 22px)); transition: opacity 0.45s, transform 0.8s var(--ease), visibility 0s 0.45s; }
+.vitrine-card { position: absolute; top: 50%; width: min(400px, 32vw); padding: 30px; display: grid; gap: 16px; background: var(--bg-surface); backdrop-filter: blur(20px); border: 1px solid var(--border-hairline); border-radius: 6px; opacity: 0; transform: translateY(calc(-50% + 22px)); transition: opacity 0.45s, transform 0.8s var(--ease); }
+/* Hidden cards stay in the tab order; focusing one brings its case on screen (data-at). They never
+   take a click: two of them share a spot on screen. */
+.vitrine-card:not([data-on="true"]) button { pointer-events: none; }
 .vitrine-card[data-side="left"] { left: 12vw; }
 .vitrine-card[data-side="right"] { right: 12vw; }
-.vitrine-card[data-on="true"] { opacity: 1; visibility: visible; transform: translateY(-50%); transition-delay: 0s; }
+.vitrine-card[data-on="true"] { opacity: 1; transform: translateY(-50%); }
 .vitrine-card h2 { font-size: clamp(2.2rem, 3.4vw, 3.4rem); }
 .vitrine-card > .mono:first-child { color: var(--ink-secondary); }
 .spec { color: var(--ink-secondary); padding-top: 16px; border-top: 1px solid var(--border-hairline); white-space: nowrap; overflow: hidden; }
 .explore { justify-self: start; padding: 8px 0; }
 .explore span { display: inline-block; transition: translate 0.35s var(--ease); }
 .explore:hover span { translate: 6px 0; }
+
+/* Exhibit: the story beside an open case */
+.exhibit { position: fixed; top: 50%; z-index: 41; width: min(460px, 36vw); translate: 0 -50%; display: grid; gap: 20px; padding: 30px; background: rgba(248, 250, 252, 0.82); backdrop-filter: blur(18px); border: 1px solid var(--border-hairline); border-radius: 8px; box-shadow: 0 40px 90px -60px rgba(17, 22, 34, 0.55); }
+.exhibit[data-side="left"] { left: clamp(var(--edge), 6vw, 110px); }
+.exhibit[data-side="right"] { right: clamp(var(--edge), 6vw, 110px); }
+.exhibit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; color: var(--ink-secondary); }
+.exhibit-head .mono { white-space: nowrap; }
+.exhibit-close { display: inline-flex; gap: 8px; padding: 6px 0; color: var(--ink-primary); }
+.exhibit-close span { padding: 0 5px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(28, 35, 49, 0.3); color: var(--ink-secondary); }
+.exhibit h2 { font-size: clamp(1.8rem, 2.5vw, 2.6rem); }
+.exhibit-steps { display: grid; }
+.exhibit-steps li { border-top: 1px solid var(--border-hairline); }
+.exhibit-step { display: grid; gap: 8px; width: 100%; padding: 13px 0 10px; color: var(--ink-secondary); transition: color 0.3s; }
+.exhibit-steps [data-on="true"] .exhibit-step, .exhibit-step:hover { color: var(--ink-primary); }
+.exhibit-step i { display: block; height: 1px; background: rgba(28, 35, 49, 0.12); overflow: hidden; }
+.exhibit-step b { display: block; height: 100%; background: var(--accent-signal); transform-origin: left; }
+.exhibit-steps p { overflow: hidden; color: var(--ink-secondary); font-size: 16px; line-height: 1.5; }
+.exhibit-steps [data-on="true"] p { padding-bottom: 14px; }
+.exhibit .pill { justify-self: start; min-height: 46px; gap: 10px; }
+.exhibit-note { font-size: 13px; color: var(--ink-secondary); }
 
 /* 04 Floor */
 /* Clear air first, so the last vitrine leaves before the sheet arrives. */
@@ -229,8 +271,10 @@ h1 { font-size: clamp(2.5rem, 4.7vw, 5.4rem); }
 .brief input:not(.trap) { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(28, 35, 49, 0.28); background: #fff; }
 footer { width: calc(100% - 340px); margin: 26px 0 var(--edge); padding-top: 14px; border-top: 1px solid var(--border-hairline); display: flex; justify-content: space-between; gap: 20px; color: var(--ink-secondary); }
 footer .links { display: flex; gap: 18px; }
-footer button:hover { color: var(--ink-primary); }
+footer :is(button, a):hover { color: var(--ink-primary); }
+footer a { color: inherit; text-decoration: none; }
 .error { font-size: 15px; font-weight: 500; }
+.error a { color: inherit; display: inline-block; padding: 4px 0; text-underline-offset: 3px; }
 
 /* Drawer */
 .drawer { position: fixed; inset: 0 0 0 auto; width: min(470px, 100vw); max-width: none; height: 100dvh; max-height: none; border: 0; border-left: 1px solid var(--border-hairline); background: rgba(250, 251, 253, 0.78); backdrop-filter: blur(28px); color: inherit; overflow-y: auto; translate: 100% 0; transition: translate 0.6s var(--ease), display 0.6s allow-discrete, overlay 0.6s allow-discrete; }
@@ -271,6 +315,10 @@ footer button:hover { color: var(--ink-primary); }
   .vitrine-card, .vitrine-card[data-side] { left: var(--edge); right: var(--edge); width: auto; top: auto; bottom: 72px; padding: 20px; gap: 11px; transform: translateY(22px); }
   .vitrine-card[data-on="true"] { transform: none; }
   .vitrine-card .lede { font-size: 16px; line-height: 1.42; }
+  .exhibit, .exhibit[data-side] { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; translate: none; padding: 18px 18px 20px; gap: 12px; max-height: 58svh; overflow: auto; }
+  .exhibit h2 { font-size: 1.6rem; }
+  .exhibit-head { flex-direction: column-reverse; gap: 6px; }
+  .exhibit-steps p { font-size: 15px; }
   .spec { padding-top: 11px; }
   .sim { gap: 14px; padding: 72px var(--edge) 58px; }
   .frame { height: min(500px, 66svh); }
@@ -300,12 +348,18 @@ footer button:hover { color: var(--ink-primary); }
   .toolbar [role="group"] { width: 100%; justify-content: space-between; }
   .toolbar button { padding: 0 10px; font-size: 11px; letter-spacing: 0.02em; }
   .scrubber { width: calc(100% - 20px); }
-  .source { white-space: normal; left: var(--edge); right: var(--edge); bottom: 50px; transform: none; font-size: 12px; line-height: 1.35; }
+  /* The table link shares the bottom row with the audio switch; the source line gets the full width. */
+  .as-table { right: calc(var(--edge) + 18px); bottom: calc(var(--edge) - 10px); }
+  .as-table summary { padding: 10px 0; }
+  .table-wrap { right: -18px; bottom: 44px; }
+  .source { white-space: normal; left: var(--edge); right: calc(var(--edge) + 14px); bottom: 50px; transform: none; font-size: 12px; line-height: 1.35; }
   #closing { padding-top: 84px; }
   .doors { grid-template-columns: 1fr; gap: 10px; }
   #closing h2 { font-size: 2.05rem; margin-bottom: 210px; }
   .door { padding: 15px 18px; gap: 10px; }
   footer { flex-wrap: wrap; gap: 8px 20px; padding-bottom: 56px; }
+  /* City and copyright share a row, so the closing section still fits one screen. */
+  footer .wide { display: none; }
 }
 /* Phones: these sit over a moving scene, so a denser pane replaces the live blur. */
 @media (pointer: coarse) {

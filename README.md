@@ -13,6 +13,6 @@ npm run build && npm start
 - **Camera path** is one table of keyframes in `src/lib/rail.ts`.
 - **Market numbers** are in `src/data/ev2w-2025.json` (VAHAN registrations, 2025). Never edit a number without its source.
 - **Voice sample**: put a recording in `public/audio/` and set `RECORDING` in `src/lib/voice.ts`. Until then the browser's own voice reads the line.
-- **Forms** post to `ENQUIRY_WEBHOOK_URL` (see `.env.example`). Until it is set, production tells visitors the request was not sent.
+- **Forms** post to `ENQUIRY_WEBHOOK_URL` and arrive at core@avaraintelligence.com and in a Google Sheet. Setup: `docs/launch.md`. If one can't be delivered, the visitor is offered an email link instead.
 - Add `?debug` to the address and read `window.__avara` for draw calls and frame rate.
 - **Keep `framer-motion` at 14.14.0**: 15.0.2 throws an uncaught error in section 04 when a step changes mid-flight. Re-test a full-page scroll before upgrading.

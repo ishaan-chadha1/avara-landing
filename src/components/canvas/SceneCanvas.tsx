@@ -12,7 +12,7 @@ import { HAZE, MIST, skyMaterial } from "./materials";
 import { OpticalRipple } from "./OpticalRipple";
 import { TelemetryMesh } from "./TelemetryMesh";
 import { VitrineCorridor } from "./VitrineCorridor";
-import { mix, type Pose, poseAt, smooth, snapT } from "@/lib/rail";
+import { exhibitPose, mix, type Pose, poseAt, smooth, snapT } from "@/lib/rail";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR = -1.62;
@@ -24,11 +24,24 @@ function CameraRig({ reduced }: { reduced: boolean }) {
   const eye = useRef(new THREE.Vector3(-1.75, 0.3, 12));
   const look = useRef(new THREE.Vector3(-1.75, 0.12, 0));
   const pointer = useRef({ x: 0, y: 0 });
+  const away = useRef({ k: 0, pose: { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 35 } as Pose, last: 0 });
 
-  useFrame((_, dt) => {
-    const { rail } = useSceneStore.getState();
+  useFrame((state, dt) => {
+    const { rail, exhibit } = useSceneStore.getState();
     const aspect = size.width / size.height;
     poseAt(reduced ? snapT(rail.t) : rail.t, aspect, pose.current);
+
+    // Flying into a case: blend from the rail to the exhibit, slower than the rail itself moves.
+    const x = away.current;
+    if (exhibit >= 0) x.last = exhibit;
+    x.k = reduced ? (exhibit >= 0 ? 1 : 0) : x.k + ((exhibit >= 0 ? 1 : 0) - x.k) * (1 - Math.exp(-dt * 2.3));
+    if (x.k > 0.0005) {
+      exhibitPose(x.last, state.clock.elapsedTime, aspect, x.pose);
+      const e = x.k * x.k * (3 - 2 * x.k);
+      pose.current.position.lerp(x.pose.position, e);
+      pose.current.target.lerp(x.pose.target, e);
+      pose.current.fov = mix(pose.current.fov, x.pose.fov, e);
+    }
 
     // The reveal starts further back and settles into the hero framing.
     const reveal = reduced ? 1 : Math.max(0, rail.reveal);
@@ -338,7 +351,8 @@ function FogByChapter() {
   const scene = useThree((s) => s.scene);
   const size = useThree((s) => s.size);
   useFrame((_, dt) => {
-    const { t } = useSceneStore.getState().rail;
+    const { rail, exhibit } = useSceneStore.getState();
+    const { t } = rail;
     const fog = scene.fog as THREE.Fog;
     // Mist holds until the glass is behind the camera, then the hall opens up.
     const lift = smooth(0.5, 1.08, t);
@@ -350,6 +364,11 @@ function FogByChapter() {
     const back = size.width < size.height ? 6 * (1 - smooth(0.6, 1, t)) : 0;
     fog.near += ((far ? 34 : end ? 15 : mix(mix(6, 7.5, lift), 14, clear) + back) - fog.near) * k;
     fog.far += ((far ? 72 : end ? 30 : mix(mix(16, 22, lift), 42, clear) + back) - fog.far) * k;
+    // An open case stands in a pool of light; the hall falls back into the mist.
+    if (exhibit >= 0) {
+      fog.near += (3.6 - fog.near) * k;
+      fog.far += (12 - fog.far) * k;
+    }
     HAZE.near.value = fog.near;
     HAZE.far.value = fog.far;
   });

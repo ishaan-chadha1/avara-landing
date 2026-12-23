@@ -33,6 +33,9 @@ interface SceneState {
   /** The vitrine the camera is resting at, or -1 between them. */
   vitrine: number;
   hoveredVitrine: number;
+  /** The vitrine the camera has flown into, or -1. */
+  exhibit: number;
+  exhibitStep: number;
   module: Module;
   simStep: number;
   segment: Segment;
@@ -50,6 +53,8 @@ export const useSceneStore = create<SceneState>((set) => ({
   chapter: 0,
   vitrine: -1,
   hoveredVitrine: -1,
+  exhibit: -1,
+  exhibitStep: 0,
   module: "dealmate",
   simStep: 0,
   segment: "volume",

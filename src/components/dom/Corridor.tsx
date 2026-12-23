@@ -2,7 +2,7 @@
 
 import { ScrambleText } from "./ScrambleText";
 import { tick } from "@/lib/audio";
-import { goTo, openModule } from "@/lib/scroll";
+import { openExhibit } from "./Exhibit";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const CARDS = [
@@ -26,15 +26,12 @@ const CARDS = [
   },
 ];
 
-export const openVitrine = (i: number) => {
-  tick(0.9);
-  if (i === 2) goTo("telemetry");
-  else openModule(i === 0 ? "dealmate" : "recall");
-};
+export const openVitrine = (i: number) => openExhibit(i);
 
 export function Corridor() {
   const active = useSceneStore((s) => s.vitrine);
   const hovered = useSceneStore((s) => s.hoveredVitrine);
+  const exhibit = useSceneStore((s) => s.exhibit);
   const set = useSceneStore((s) => s.set);
   return (
     <section id="corridor" aria-label="Products">
@@ -44,8 +41,8 @@ export function Corridor() {
             key={c.name}
             className="vitrine-card"
             data-side={i === 1 ? "right" : "left"}
-            data-on={active === i}
-            inert={active !== i}
+            data-on={active === i && exhibit < 0}
+            data-at={[2.06, 2.5, 2.94][i]}
             onPointerEnter={() => (tick(1 + i * 0.06), set({ hoveredVitrine: i }))}
             onPointerLeave={() => set({ hoveredVitrine: -1 })}
           >
@@ -53,7 +50,7 @@ export function Corridor() {
             <h2>{c.name}</h2>
             <p className="lede">{c.line}</p>
             <ScrambleText className="mono spec" text={c.spec} play={hovered === i || active === i} />
-            <button className="mono explore" onClick={() => openVitrine(i)}>
+            <button className="mono explore" aria-label={`Explore ${c.name}`} onClick={() => openVitrine(i)}>
               EXPLORE MODULE <span aria-hidden="true">→</span>
             </button>
           </article>

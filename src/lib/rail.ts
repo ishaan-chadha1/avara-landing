@@ -134,3 +134,16 @@ export function snapT(t: number) {
 
 /** 0 when the visitor prefers reduced motion: objects hold still, not only the camera. */
 export const MOTION = typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+
+/** Standing in front of an open case: close, a little off-axis, drifting slowly around it, with the
+ *  case set to one side so the story has room on the other. */
+export function exhibitPose(i: number, time: number, aspect: number, out: Pose) {
+  const v = VITRINES[i];
+  const side = Math.sign(v.x);
+  const portrait = clamp01((1.15 - aspect) / 0.35);
+  const a = Math.sin(time * 0.11) * 0.2 * MOTION - side * 0.32 * (1 - portrait);
+  const r = mix(6.1, 5.6, portrait);
+  out.position.set(v.x + Math.sin(a) * r, mix(0.42, 0.9, portrait), v.z + Math.cos(a) * r);
+  out.target.set(v.x - side * 1.3 * (1 - portrait), mix(-0.08, -1.05, portrait), v.z);
+  out.fov = mix(31, 44, portrait);
+}

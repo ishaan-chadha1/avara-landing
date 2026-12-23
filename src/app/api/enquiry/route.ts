@@ -1,13 +1,29 @@
 import { NextResponse } from "next/server";
 
+/** Google's script can take several seconds to wake up. */
+export const maxDuration = 30;
+
 const FIELDS = {
   pilot: ["name", "group", "city", "brand", "whatsapp"],
   brief: ["email"],
 } as const;
 
+/** A light brake per address. Serverless instances keep their own count, which is enough here. */
+const recent = new Map<string, number[]>();
+function tooMany(ip: string) {
+  const now = Date.now();
+  const hits = (recent.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
+  hits.push(now);
+  recent.set(ip, hits);
+  if (recent.size > 5000) recent.clear();
+  return hits.length > 5;
+}
+
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
+  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+  if (tooMany(ip)) return fail("Too many requests from here. Please try again in a few minutes.", 429);
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -36,18 +52,25 @@ export async function POST(request: Request) {
   const url = process.env.ENQUIRY_WEBHOOK_URL;
   if (!url) {
     if (process.env.NODE_ENV !== "production" && process.env.ENQUIRY_DRY_RUN) return NextResponse.json({ ok: true, dryRun: true });
-    return fail("Requests are not open yet. Nothing was sent.", 503);
+    console.error("[enquiry] ENQUIRY_WEBHOOK_URL is not set");
+    return fail("Your request was not sent.", 503);
   }
   try {
     const r = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind, ...clean, at: new Date().toISOString() }),
-      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ kind, ...clean, at: new Date().toISOString(), secret: process.env.ENQUIRY_WEBHOOK_SECRET ?? "" }),
+      signal: AbortSignal.timeout(20_000),
     });
     if (!r.ok) throw new Error(String(r.status));
-  } catch {
-    return fail("Your request was not sent. Please try again in a minute.", 502);
+    // Google Apps Script answers 200 even when it refuses, and a wrongly shared script answers with a
+    // sign-in page. Only an explicit { ok: true } counts as delivered.
+    const said = (await r.json().catch(() => null)) as { ok?: boolean } | null;
+    if (said?.ok !== true) throw new Error("not delivered");
+  } catch (e) {
+    // The reason only, never what the visitor typed.
+    console.error("[enquiry] not delivered:", e instanceof Error ? e.message : "unknown");
+    return fail("Your request was not sent.", 502);
   }
   return NextResponse.json({ ok: true });
 }
