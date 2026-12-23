@@ -1,12 +1,12 @@
 "use client";
 
-import gsap from "gsap";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { Component, type ReactNode, useEffect, useState } from "react";
+import { loading } from "@/lib/loading";
 import { useSceneStore } from "@/store/useSceneStore";
 
-const SceneCanvas = dynamic(() => import("./SceneCanvas"), { ssr: false });
+const SceneCanvas = dynamic(() => import("./SceneCanvas").then((m) => ((loading.code = 1), m)), { ssr: false });
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -34,16 +34,6 @@ export function SceneRoot() {
     ctx?.getExtension("WEBGL_lose_context")?.loseContext();
     setWebgl(Boolean(ctx));
   }, []);
-  // The words are readable from the first paint. The room comes into focus behind them once every shader
-  // is compiled, and nothing waits for it: a slow or stuck driver costs the view, never the page.
-  useEffect(() => {
-    if (!compiled) return;
-    const { rail, set } = useSceneStore.getState();
-    const moved = window.scrollY > 40 || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (moved) rail.reveal = 1;
-    else gsap.fromTo(rail, { reveal: 0 }, { reveal: 1, duration: 1.8, ease: "power3.out" });
-    set({ revealed: true });
-  }, [compiled]);
   return (
     <div className="scene" data-defocus={drawer} data-ready={compiled} aria-hidden="true">
       {webgl && !text && (

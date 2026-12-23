@@ -14,6 +14,7 @@ import { OpticalRipple } from "./OpticalRipple";
 import { TelemetryMesh } from "./TelemetryMesh";
 import { VitrineCorridor } from "./VitrineCorridor";
 import { exhibitPose, mix, type Pose, poseAt, smooth, snapT } from "@/lib/rail";
+import { loading, STOPS } from "@/lib/loading";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR = -1.62;
@@ -49,7 +50,7 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     pose.current.position.z += (1 - reveal) * 4.5;
 
     const k = reduced ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9);
-    const jump = eye.current.distanceTo(pose.current.position) > 60;
+    const jump = loading.walking || eye.current.distanceTo(pose.current.position) > 60;
     eye.current.lerp(pose.current.position, jump ? 1 : k);
     look.current.lerp(pose.current.target, jump ? 1 : k);
 
@@ -171,7 +172,8 @@ function Lens({ samples }: { samples: number }) {
   );
 }
 
-/** Compiles every shader and uploads every buffer before the page is allowed to scroll. */
+/** Builds every shader, then draws every camera stop once behind the loader, so the first scroll meets
+ *  nothing new. Reports its progress as it goes. */
 function CompileGate() {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
@@ -184,13 +186,35 @@ function CompileGate() {
           o.visible = true;
         }
       });
+      const watch = setInterval(() => {
+        const programs = (gl.info.programs ?? []) as unknown as { isReady: () => boolean }[];
+        if (programs.length) loading.shaders = Math.max(loading.shaders, programs.filter((p) => p.isReady()).length / programs.length);
+      }, 50);
       try {
         await gl.compileAsync(scene, camera);
       } catch {
-        /* a driver without parallel compile: the first frames compile instead */
+        /* a driver without parallel compile: the walk below compiles instead */
       }
+      clearInterval(watch);
+      loading.shaders = 1;
       hidden.forEach((o) => (o.visible = false));
-      await new Promise((r) => setTimeout(r, 250));
+
+      const { rail } = useSceneStore.getState();
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      loading.walking = true;
+      for (const [i, [t, split]] of STOPS.entries()) {
+        // The loader ran out of patience and the visitor is already on the page: leave the camera to them.
+        if (!live || useSceneStore.getState().revealed) break;
+        rail.t = t;
+        rail.split = split;
+        await frame();
+        await frame();
+        loading.stops = (i + 1) / STOPS.length;
+      }
+      if (!useSceneStore.getState().revealed) rail.t = rail.split = 0;
+      await frame();
+      await frame();
+      loading.walking = false;
       if (live) useSceneStore.getState().set({ compiled: true });
     })();
     return () => {

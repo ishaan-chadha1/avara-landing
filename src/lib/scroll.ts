@@ -5,8 +5,12 @@ import { heroScroll } from "./split";
 import { type Module, useSceneStore } from "@/store/useSceneStore";
 
 let lenis: Lenis | null = null;
+/** Several things can hold the page still at once (the loader, the drawer, an open exhibit). It moves
+ *  again only when every one of them has let go. */
+const holds = new Set<string>();
 export const setLenis = (l: Lenis | null) => {
   lenis = l;
+  if (holds.size) l?.stop();
 };
 
 /** Called after every scroll update. For DOM that follows the rail without React renders. */
@@ -62,9 +66,6 @@ export function goToSim(step: number) {
 /** The moment the three beams have landed. */
 export const goToSplit = () => home() || scrollTo(stops[1] * heroScroll(0.86), 3.4);
 
-/** Several things can hold the page still at once (the drawer, an open exhibit). It moves again
- *  only when every one of them has let go. */
-const holds = new Set<string>();
 export const lockScroll = (locked: boolean, by = "page") => {
   if (locked) holds.add(by);
   else holds.delete(by);
