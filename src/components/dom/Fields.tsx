@@ -16,46 +16,28 @@ const TRADES = [
   },
 ];
 
-const TEAM = [
-  ["Aman Alok", "Commercial"],
-  ["Ishaan Chadha", "Technology"],
-];
-
 export function Fields() {
   return (
-    <>
-      <div className="fields-of-work">
-        <h2>Different trade. Same three answers.</h2>
-        <div className="trades">
-          {TRADES.map((t) => (
-            <article key={t.name}>
-              <h3>{t.name}</h3>
-              <p className="where">{t.where}</p>
-              <blockquote>&ldquo;{t.said}&rdquo;</blockquote>
-              <dl>
-                {BEAMS.map((b, i) => (
-                  <div key={b.id} style={{ "--beam": b.color } as React.CSSProperties}>
-                    <dt>{b.name}</dt>
-                    <dd>{t.answers[i]}</dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          ))}
-        </div>
-        <p className="sample">Example voice notes.</p>
+    <div className="fields-of-work">
+      <h2>Different trade. Same three answers.</h2>
+      <div className="trades">
+        {TRADES.map((t) => (
+          <article key={t.name}>
+            <h3>{t.name}</h3>
+            <p className="where">{t.where}</p>
+            <blockquote>&ldquo;{t.said}&rdquo;</blockquote>
+            <dl>
+              {BEAMS.map((b, i) => (
+                <div key={b.id} style={{ "--beam": b.color } as React.CSSProperties}>
+                  <dt>{b.name}</dt>
+                  <dd>{t.answers[i]}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
       </div>
-      <div className="people">
-        <h2>Who you&rsquo;ll work with</h2>
-        <ul>
-          {TEAM.map(([name, heads]) => (
-            <li key={name}>
-              <b>{name}</b>
-              <span>{heads}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </>
+      <p className="sample">Example voice notes.</p>
+    </div>
   );
 }
