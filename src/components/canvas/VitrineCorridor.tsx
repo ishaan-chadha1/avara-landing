@@ -119,7 +119,7 @@ function Cases() {
         renderOrder={4}
         onPointerMove={(e) => {
           const s = useSceneStore.getState();
-          if (e.instanceId === undefined || e.instanceId !== s.vitrine || s.hoveredVitrine === e.instanceId) return;
+          if (e.instanceId === undefined || e.instanceId !== s.vitrine || s.exhibit >= 0 || s.hoveredVitrine === e.instanceId) return;
           tick(1 + e.instanceId * 0.06);
           s.set({ hoveredVitrine: e.instanceId });
           document.body.style.cursor = "pointer";
@@ -131,7 +131,7 @@ function Cases() {
         onClick={(e) => {
           const s = useSceneStore.getState();
           const onControl = (e.nativeEvent.target as Element).closest("button, a, dialog, .vitrine-card");
-          if (!onControl && e.instanceId !== undefined && e.instanceId === s.vitrine && !s.drawer) openVitrine(e.instanceId);
+          if (!onControl && e.instanceId !== undefined && e.instanceId === s.vitrine && !s.drawer && s.exhibit < 0) openVitrine(e.instanceId);
         }}
       >
         <boxGeometry />
@@ -145,7 +145,7 @@ function useEnergy(index: number) {
   const e = useRef(0);
   return (dt: number) => {
     const s = useSceneStore.getState();
-    const want = s.hoveredVitrine === index ? 1 : s.vitrine === index ? 0.35 : 0;
+    const want = s.exhibit === index ? 1 : s.exhibit >= 0 ? 0 : s.hoveredVitrine === index ? 1 : s.vitrine === index ? 0.35 : 0;
     e.current += (want - e.current) * (1 - Math.exp(-dt * 4));
     return e.current;
   };

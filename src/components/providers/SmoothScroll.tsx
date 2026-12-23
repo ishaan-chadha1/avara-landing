@@ -5,7 +5,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { type ReactNode, useEffect } from "react";
 import { clamp01, dwell, SECTIONS } from "@/lib/rail";
-import { lockScroll, railListeners, setLenis } from "@/lib/scroll";
+import { lockScroll, railListeners, scrollToT, setLenis, setStops } from "@/lib/scroll";
+import { track } from "@/lib/track";
 import { useSceneStore } from "@/store/useSceneStore";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -14,14 +15,20 @@ gsap.registerPlugin(ScrollTrigger);
  *  turns the result into rail position. React only hears about changes of chapter or step. */
 export function SmoothScroll({ children }: { children: ReactNode }) {
   useEffect(() => {
+    // Only the home page is a camera rail; any other page (the 404) scrolls normally.
+    if (!document.getElementById("hero")) {
+      useSceneStore.getState().set({ revealed: true });
+      return;
+    }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lenis = reduced ? null : new Lenis({ autoRaf: false, syncTouch: true, lerp: 0.09 });
     setLenis(lenis);
     history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
-    if (!useSceneStore.getState().revealed) lockScroll(true);
+    if (!useSceneStore.getState().revealed) lockScroll(true, "preloader");
 
     let stops: number[] = [];
+    let furthest = 0;
     let sim: [number, number] = [0, 1];
     const measure = () => {
       const vh = window.innerHeight;
@@ -30,6 +37,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
         const r = document.getElementById(id)!.getBoundingClientRect();
         return [r.top + y, r.top + y + Math.max(1, r.height - vh)];
       });
+      setStops(stops);
       const s = document.getElementById("floor-pin")!.getBoundingClientRect();
       sim = [s.top + y, Math.max(1, s.height - vh)];
     };
@@ -57,7 +65,13 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       }
       const simStep = rail.sim < 0.33 ? 0 : rail.sim < 0.67 ? 1 : 2;
       const patch: Parameters<typeof s.set>[0] = {};
-      if (chapter !== s.chapter) patch.chapter = chapter;
+      if (chapter !== s.chapter) {
+        patch.chapter = chapter;
+        if (chapter > furthest) {
+          furthest = chapter;
+          track("chapter_reached", { chapter: chapter + 1 });
+        }
+      }
       if (vitrine !== s.vitrine) patch.vitrine = vitrine;
       if (simStep !== s.simStep) patch.simStep = simStep;
       if (s.hoveredBar && (t < 5.75 || t > 7.25)) patch.hoveredBar = null;
@@ -77,12 +91,27 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     };
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
+    // Keyboard and screen-reader users reach controls that live inside a scroll scene; bring the scene
+    // to them, so whatever has focus is also what is on screen.
+    const follow = (e: FocusEvent) => {
+      const target = e.target as Element;
+      // Keyboard focus only: a mouse click on a control already on screen must not move the page.
+      if (!target.matches(":focus-visible")) return;
+      const at = target.closest<HTMLElement>("[data-at]");
+      if (!at || (e.target as Element).closest("dialog")) return;
+      // Already on screen (say, focus handed back after closing an exhibit): leave the page where it is.
+      if (Number(getComputedStyle(at).opacity) > 0.5 && at.getBoundingClientRect().bottom > 0 && at.getBoundingClientRect().top < innerHeight) return;
+      const t = Number(at.dataset.at);
+      if (Math.abs(useSceneStore.getState().rail.t - t) > 0.12) scrollToT(t, reduced ? 0 : 1.1);
+    };
+    document.addEventListener("focusin", follow);
     const observer = new ResizeObserver(() => ScrollTrigger.refresh());
     observer.observe(document.getElementById("main")!);
     void document.fonts.ready.then(() => ScrollTrigger.refresh());
 
     return () => {
       observer.disconnect();
+      document.removeEventListener("focusin", follow);
       trigger.kill();
       gsap.ticker.remove(raf);
       lenis?.destroy();

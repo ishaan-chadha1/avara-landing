@@ -13,6 +13,7 @@ export function Preloader() {
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
+    if (!document.getElementById("hero")) return void setGone(true);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const { rail, set } = useSceneStore.getState();
     let fonts = 0;
@@ -30,7 +31,7 @@ export function Preloader() {
       gsap.ticker.remove(step);
       const done = () => {
         set({ revealed: true });
-        lockScroll(false);
+        lockScroll(false, "preloader");
         setGone(true);
       };
       if (reduced) {

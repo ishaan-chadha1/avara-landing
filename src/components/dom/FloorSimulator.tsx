@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { tick } from "@/lib/audio";
 import { clamp01 } from "@/lib/rail";
 import { railListeners } from "@/lib/scroll";
+import { track } from "@/lib/track";
 import { canPlay, playNote } from "@/lib/voice";
 import { type Module, useSceneStore } from "@/store/useSceneStore";
 
@@ -64,6 +65,7 @@ function VoiceNote() {
   const toggle = () => {
     if (stop.current) return stop.current();
     setPlaying(true);
+    track("play_sample");
     stop.current = playNote(paint, () => {
       stop.current = null;
       setPlaying(false);
@@ -332,7 +334,7 @@ export function FloorSimulator() {
           <div className="pin sim">
             <div className="toggle mono" role="group" aria-label="Choose a product">
               {(["dealmate", "recall"] as const).map((m) => (
-                <button key={m} aria-pressed={module === m} onClick={() => (tick(m === "recall" ? 1.08 : 1), set({ module: m }))}>
+                <button key={m} aria-pressed={module === m} onClick={() => (tick(m === "recall" ? 1.08 : 1), set({ module: m }), track("module_switch", { to: m }))}>
                   {module === m && <motion.i layoutId="toggle" transition={{ duration: 0.45, ease: EASE }} />}
                   <span>{m.toUpperCase()}</span>
                 </button>

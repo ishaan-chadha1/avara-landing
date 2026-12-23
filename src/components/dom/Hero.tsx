@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { smooth } from "@/lib/rail";
 import { tick } from "@/lib/audio";
+import { track } from "@/lib/track";
 import { goTo, openModule, railListeners } from "@/lib/scroll";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -42,8 +43,8 @@ export function Hero() {
           </p>
           <nav className="intents mono" aria-label="Jump directly to">
             <p aria-hidden="true">JUMP DIRECTLY TO</p>
-            {INTENTS.map(({ label, go }) => (
-              <button key={label} className="intent-link" onPointerEnter={() => tick(1.04)} onClick={go}>
+            {INTENTS.map(({ label, go }, i) => (
+              <button key={label} className="intent-link" onPointerEnter={() => tick(1.04)} onClick={() => (track("intent_link", { to: ["dealmate", "recall", "market"][i] }), go())}>
                 <span aria-hidden="true">→</span> {label}
               </button>
             ))}

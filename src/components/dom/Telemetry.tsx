@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { tick } from "@/lib/audio";
 import { index, MAKERS, MONTHS, nf, quarterTotals, share, units, YEAR } from "@/lib/market";
 import { smooth } from "@/lib/rail";
+import { track } from "@/lib/track";
 import { railListeners } from "@/lib/scroll";
 import { type Segment, useSceneStore } from "@/store/useSceneStore";
 
@@ -58,6 +59,40 @@ function Tooltip() {
   );
 }
 
+/** The same numbers as the sculpture, for screen readers and anyone who wants to check them. */
+function ChartTable() {
+  return (
+    <details className="as-table">
+      <summary className="mono">VIEW AS TABLE</summary>
+      <div className="table-wrap" data-lenis-prevent>
+        <table>
+          <caption>Electric two-wheelers registered per month in {YEAR}, by maker. Source: VAHAN, Telangana not included.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Maker</th>
+              {MONTHS.map((m) => (
+                <th scope="col" key={m}>
+                  {m.slice(0, 1) + m.slice(1).toLowerCase()}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {MAKERS.map((m) => (
+              <tr key={m.name}>
+                <th scope="row">{m.name}</th>
+                {m.months.map((v, i) => (
+                  <td key={i}>{nf.format(v)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 export function Telemetry() {
   const segment = useSceneStore((s) => s.segment);
   const quarter = useSceneStore((s) => s.quarter);
@@ -74,7 +109,8 @@ export function Telemetry() {
       const out = Math.max(1 - smooth(5.6, 5.92, t), smooth(6.93, 7.09, t));
       if (pin.current) {
         pin.current.style.opacity = String(1 - out);
-        pin.current.style.visibility = out === 1 ? "hidden" : "";
+        // Faded controls must not catch clicks, but they stay reachable by keyboard (see data-at).
+        pin.current.style.pointerEvents = out > 0.5 ? "none" : "";
       }
       if (t < 5.3 || t > 7.6) held.current = false;
       if (held.current || t < 5.3 || t > 7.6) return;
@@ -89,7 +125,7 @@ export function Telemetry() {
   const q = quarterTotals(quarter);
   return (
     <section id="telemetry" aria-label="Market Engine">
-      <div ref={pin} className="pin market">
+      <div ref={pin} className="pin market" data-at="6.45">
         <header>
           <p className="mono">MARKET ENGINE</p>
           <h2>The country&rsquo;s showroom floor, month by month.</h2>
@@ -112,7 +148,7 @@ export function Telemetry() {
         <div className="toolbar mono">
           <div role="group" aria-label="View">
             {VIEWS.map((v) => (
-              <button key={v.id} aria-pressed={segment === v.id} onClick={() => (tick(0.95 + VIEWS.indexOf(v) * 0.1), set({ segment: v.id }))}>
+              <button key={v.id} aria-pressed={segment === v.id} onClick={() => (tick(0.95 + VIEWS.indexOf(v) * 0.1), set({ segment: v.id }), track("chart_view", { view: v.id }))}>
                 {v.label}
               </button>
             ))}
@@ -142,6 +178,7 @@ export function Telemetry() {
             </div>
           </div>
         </div>
+        <ChartTable />
         <p className="source">Source: VAHAN registrations, calendar {YEAR}, Telangana not included. Twelve makers shown.</p>
       </div>
       <Tooltip />
